@@ -1,0 +1,1452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>sUAS Flight Log</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow:wght@300;400;500;600&family=Barlow+Condensed:wght@400;600;700&display=swap" rel="stylesheet">
+<script>window.PDF_LIB_BLOCKED=false;</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" onerror="window.PDF_LIB_BLOCKED=true"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js" onerror="window.PDF_LIB_BLOCKED=true"></script>
+<script>window.XLSX_BLOCKED=false;</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" onerror="window.XLSX_BLOCKED=true"></script>
+<style>
+:root{
+  --bg:#f6f7f9;--bg2:#ffffff;--bg3:#eef0f3;
+  --border:#d7dbe1;--border2:#e4e7eb;
+  --accent:#1f6feb;--accent2:#1559c4;
+  --green:#22863a;--red:#cf222e;--amber:#9a6700;
+  --text:#1c2128;--text2:#57606a;--text3:#8b949e;
+  --mono:'Share Tech Mono',ui-monospace,'Cascadia Mono',Consolas,'Courier New',monospace;
+  --sans:'Barlow',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;
+  --cond:'Barlow Condensed','Segoe UI Semibold','Arial Narrow',Arial,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:15px;}
+body{min-height:100vh;}
+
+header{background:var(--bg2);border-bottom:1px solid var(--border);padding:0 2rem;display:flex;align-items:center;justify-content:space-between;height:56px;position:sticky;top:0;z-index:100;flex-wrap:wrap;gap:8px;box-shadow:0 1px 3px rgba(0,0,0,.04);}
+.logo{display:flex;align-items:center;gap:10px;font-family:var(--cond);font-size:20px;font-weight:700;letter-spacing:.05em;color:var(--text);}
+.logo-sub{font-size:11px;font-weight:400;color:var(--text2);letter-spacing:.12em;text-transform:uppercase;display:block;line-height:1;margin-top:2px;}
+.header-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;}
+.btn{font-family:var(--sans);font-size:13px;font-weight:500;padding:6px 14px;border-radius:6px;border:1px solid var(--border);background:var(--bg3);color:var(--text);cursor:pointer;transition:border-color .15s,background .15s;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;}
+.btn:hover{border-color:var(--accent);background:var(--bg2);}
+.btn:disabled{opacity:.4;cursor:not-allowed;}
+.btn-accent{background:var(--accent2);border-color:var(--accent2);color:#fff;}
+.btn-accent:hover{background:#388bfd;border-color:#388bfd;}
+.btn-danger{border-color:var(--red);color:var(--red);}
+.btn-danger:hover{background:rgba(248,81,73,.08);}
+.btn-pdf{border-color:var(--green);color:var(--green);}
+.btn-pdf:hover{background:rgba(63,185,80,.08);}
+
+main{max-width:1200px;margin:0 auto;padding:2rem 1.5rem;}
+
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:2rem;}
+.stat-card{background:var(--bg2);border:1px solid var(--border2);border-radius:8px;padding:1rem 1.25rem;box-shadow:0 1px 2px rgba(0,0,0,.04);}
+.stat-card.highlight{border-color:var(--accent2);}
+.stat-label{font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--text3);margin-bottom:6px;}
+.stat-card.highlight .stat-label{color:var(--accent);}
+.stat-value{font-family:var(--cond);font-size:26px;font-weight:700;color:var(--text);line-height:1;}
+.stat-card.highlight .stat-value{color:var(--accent);}
+.stat-sub{font-size:11px;color:var(--text2);margin-top:4px;font-family:var(--mono);}
+
+.panel{background:var(--bg2);border:1px solid var(--border2);border-radius:10px;margin-bottom:1.5rem;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.04);}
+.panel-header{padding:12px 1.25rem;background:var(--bg3);border-bottom:1px solid var(--border2);font-family:var(--cond);font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--text2);display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none;}
+.panel-header .toggle{margin-left:auto;color:var(--text3);transition:transform .2s;}
+.panel-header.open .toggle{transform:rotate(180deg);}
+.panel-body{padding:1.25rem;display:none;}
+.panel-body.open{display:block;}
+
+.drop-zone{border:1.5px dashed var(--border);border-radius:8px;padding:2rem 1.5rem;text-align:center;cursor:pointer;transition:border-color .15s,background .15s;margin-bottom:1rem;}
+.drop-zone:hover,.drop-zone.over{border-color:var(--accent);background:rgba(88,166,255,.04);}
+.drop-zone svg{width:36px;height:36px;stroke:var(--text3);display:block;margin:0 auto 10px;}
+.drop-zone p{font-size:13px;color:var(--text2);}
+.drop-zone small{font-size:11px;color:var(--text3);display:block;margin-top:4px;font-family:var(--mono);}
+#file-input{display:none;}
+
+.col-map{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:1rem;}
+.col-map label{font-size:12px;color:var(--text2);display:block;margin-bottom:4px;font-weight:500;}
+.col-map select{width:100%;padding:7px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:var(--sans);font-size:13px;cursor:pointer;}
+.import-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;}
+.import-status{font-size:12px;color:var(--text2);font-family:var(--mono);}
+
+.manual-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:1rem;}
+.form-group label{font-size:12px;color:var(--text2);display:block;margin-bottom:4px;font-weight:500;}
+.form-group input,.form-group select{width:100%;padding:7px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:var(--sans);font-size:13px;}
+
+.toolbar{display:flex;gap:10px;margin-bottom:1rem;flex-wrap:wrap;align-items:center;}
+.toolbar input[type="text"]{flex:1;min-width:160px;padding:7px 12px;background:var(--bg2);border:1px solid var(--border2);border-radius:6px;color:var(--text);font-family:var(--sans);font-size:13px;}
+.toolbar select{padding:7px 10px;background:var(--bg2);border:1px solid var(--border2);border-radius:6px;color:var(--text);font-family:var(--sans);font-size:13px;}
+
+.table-wrap{background:var(--bg2);border:1px solid var(--border2);border-radius:10px;overflow:hidden;overflow-x:auto;box-shadow:0 1px 2px rgba(0,0,0,.04);}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:580px;}
+thead tr{background:var(--bg3);}
+th{padding:10px 14px;text-align:left;font-family:var(--cond);font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--text2);border-bottom:1px solid var(--border2);cursor:pointer;user-select:none;white-space:nowrap;}
+th:hover{color:var(--accent);}
+td{padding:10px 14px;border-bottom:1px solid var(--border2);vertical-align:middle;}
+tr:last-child td{border-bottom:none;}
+tr:hover td{background:rgba(0,0,0,.025);}
+.td-mono{font-family:var(--mono);font-size:12px;color:var(--text2);}
+.del-btn{background:none;border:none;color:var(--text3);cursor:pointer;font-size:15px;padding:2px 6px;border-radius:4px;}
+.del-btn:hover{color:var(--red);background:rgba(248,81,73,.1);}
+.dur-wrap{display:flex;align-items:center;gap:8px;}
+.dur-bar-bg{width:60px;height:4px;background:var(--bg3);border-radius:2px;flex-shrink:0;}
+.dur-bar{height:4px;border-radius:2px;}
+.badge{display:inline-block;font-size:11px;font-family:var(--mono);padding:2px 8px;border-radius:4px;font-weight:500;white-space:nowrap;border:1px solid transparent;}
+.empty-state{text-align:center;padding:4rem 2rem;color:var(--text3);}
+.empty-state p{font-size:14px;color:var(--text2);}
+.row-count{font-size:11px;color:var(--text3);font-family:var(--mono);padding:10px 14px;border-top:1px solid var(--border2);}
+
+.daily-table-wrap{background:var(--bg2);border:1px solid var(--border2);border-radius:10px;overflow:hidden;overflow-x:auto;margin-top:.5rem;box-shadow:0 1px 2px rgba(0,0,0,.04);}
+.daily-table-wrap table{min-width:420px;}
+
+#toast{position:fixed;bottom:24px;right:24px;z-index:999;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px 16px;font-size:13px;color:var(--text);opacity:0;transition:opacity .2s;pointer-events:none;font-family:var(--mono);max-width:320px;}
+#toast.show{opacity:1;}
+#toast.success{border-color:var(--green);}
+#toast.error{border-color:var(--red);}
+
+.section-title{font-family:var(--cond);font-size:13px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--text2);margin-bottom:12px;margin-top:2rem;display:flex;align-items:center;gap:8px;}
+.section-title:first-child{margin-top:0;}
+
+.spinner{display:inline-block;width:13px;height:13px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite;vertical-align:middle;margin-right:6px;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* SIGNATURE MODAL */
+#sig-modal-backdrop{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:2000;align-items:center;justify-content:center;}
+#sig-modal-backdrop.show{display:flex;}
+.sig-modal{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:1.5rem;max-width:560px;width:92%;box-shadow:0 8px 24px rgba(0,0,0,.18);}
+.sig-modal h3{font-family:var(--cond);font-size:18px;font-weight:700;margin-bottom:6px;}
+.sig-modal p{font-size:12px;color:var(--text2);font-family:var(--mono);margin-bottom:14px;}
+.sig-modal-actions{display:flex;gap:10px;margin-top:14px;justify-content:flex-end;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <svg width="30" height="30" viewBox="0 0 30 30" fill="none">
+      <circle cx="15" cy="15" r="3" fill="#58a6ff"/>
+      <line x1="15" y1="12" x2="15" y2="4" stroke="#58a6ff" stroke-width="1.5" stroke-linecap="round"/>
+      <line x1="15" y1="26" x2="15" y2="18" stroke="#58a6ff" stroke-width="1.5" stroke-linecap="round"/>
+      <line x1="12" y1="15" x2="4" y2="15" stroke="#58a6ff" stroke-width="1.5" stroke-linecap="round"/>
+      <line x1="26" y1="15" x2="18" y2="15" stroke="#58a6ff" stroke-width="1.5" stroke-linecap="round"/>
+      <circle cx="15" cy="4" r="2.5" stroke="#8b949e" stroke-width="1.2"/>
+      <circle cx="15" cy="26" r="2.5" stroke="#8b949e" stroke-width="1.2"/>
+      <circle cx="4" cy="15" r="2.5" stroke="#8b949e" stroke-width="1.2"/>
+      <circle cx="26" cy="15" r="2.5" stroke="#8b949e" stroke-width="1.2"/>
+    </svg>
+    <div>sUAS FLIGHT LOG<span class="logo-sub" id="signed-in">Saved in this browser</span></div>
+  </div>
+  <div class="header-right">
+    <button class="btn btn-pdf" id="btn-general" onclick="openSignatureModal('general')">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      General Summary
+    </button>
+    <button class="btn btn-pdf" id="btn-cap" onclick="openSignatureModal('cap')">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      CAP Summary
+    </button>
+    <button class="btn btn-pdf" id="btn-logbook" onclick="exportCAPLogbook()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+      CAP Logbook
+    </button>
+    <button class="btn" id="btn-dedup" onclick="removeDuplicates()">Remove Duplicates</button>
+    <button class="btn" id="btn-capmode" onclick="toggleCapMode()">CAP: On</button>
+    <button class="btn btn-danger" onclick="clearAll()">Clear All</button>
+  </div>
+</header>
+
+<main>
+  <div class="summary" id="summary"></div>
+
+  <!-- IMPORT CSV -->
+  <div class="panel">
+    <div class="panel-header open" id="import-toggle" onclick="togglePanel('import-body','import-toggle')">
+      Import CSV<span class="toggle">▾</span>
+    </div>
+    <div class="panel-body open" id="import-body">
+      <div class="drop-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M13 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V9z"/><polyline points="13 2 13 9 20 9"/></svg>
+        <p>Drop CSV file here or click to browse</p>
+        <small>Single CSV with a Pilot column, or multiple CSVs imported one at a time</small>
+      </div>
+      <input type="file" id="file-input" accept=".csv" multiple>
+      <div id="col-map-wrap" style="display:none;">
+        <p style="font-size:12px;color:var(--text2);margin-bottom:8px;font-family:var(--mono);" id="csv-info"></p>
+        <div class="col-map">
+          <div><label>Pilot column</label><select id="map-pilot"></select></div>
+          <div><label>Date column</label><select id="map-date"></select></div>
+          <div><label>UAS Type column</label><select id="map-uas"></select></div>
+          <div><label>Duration column</label><select id="map-dur"></select></div>
+        </div>
+        <p style="font-size:11px;color:var(--text3);font-family:var(--mono);margin-bottom:10px;">If no Pilot column exists, all flights will be assigned to the name below:</p>
+        <input type="text" id="fallback-pilot" placeholder="Pilot name (if no Pilot column)" style="padding:7px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:var(--sans);font-size:13px;min-width:240px;margin-bottom:12px;">
+        <div style="display:flex;gap:14px;align-items:center;margin-bottom:12px;flex-wrap:wrap;">
+          <label style="font-size:12px;color:var(--text2);font-family:var(--mono);font-weight:500;">Site:</label>
+          <label style="font-size:13px;font-family:var(--mono);display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="radio" name="import-org" value="Dock" checked onchange="onImportOrgChange()"> Dock</label>
+          <label style="font-size:13px;font-family:var(--mono);display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="radio" name="import-org" value="Handheld" onchange="onImportOrgChange()"> Handheld</label>
+          <label style="font-size:13px;font-family:var(--mono);display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="radio" name="import-org" value="FPV" onchange="onImportOrgChange()"> FPV</label>
+          <label id="import-sim-wrap" style="font-size:13px;font-family:var(--mono);display:flex;align-items:center;gap:5px;cursor:pointer;margin-left:8px;padding-left:12px;border-left:1px solid var(--border);"><input type="checkbox" id="import-sim"> Simulator time</label>
+        </div>
+        <div class="import-actions">
+          <button class="btn btn-accent" id="import-btn" onclick="importMapped()">Import Records</button>
+          <button class="btn" onclick="cancelImport()">Cancel</button>
+          <span class="import-status" id="import-status"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MANUAL ENTRY -->
+  <div class="panel">
+    <div class="panel-header" id="add-toggle" onclick="togglePanel('add-body','add-toggle')">
+      Add Manual Entry<span class="toggle">▾</span>
+    </div>
+    <div class="panel-body" id="add-body">
+      <div class="manual-form">
+        <div class="form-group"><label>Pilot Name</label><input type="text" id="m-pilot" placeholder="e.g. Jane Smith" list="pilot-list"></div>
+        <div class="form-group"><label>Date</label><input type="date" id="m-date"></div>
+        <div class="form-group"><label>Aircraft Type</label>
+          <select id="m-type" onchange="onTypeChange()"></select>
+        </div>
+        <div class="form-group" id="m-newtype-group" style="display:none;"><label>New Type Name</label>
+          <input type="text" id="m-newtype" placeholder="e.g. SkydioX10">
+        </div>
+        <div class="form-group"><label>Tail / ID <span style="color:var(--text3);font-weight:400;">(optional)</span></label>
+          <input type="text" id="m-tail" placeholder="e.g. h6v4">
+        </div>
+        <div class="form-group"><label>Duration (minutes)</label><input type="number" id="m-dur" placeholder="e.g. 28" min="0" step="0.5"></div>
+        <div class="form-group"><label>Site</label>
+          <select id="m-org" onchange="onManualOrgChange()"><option value="Dock">Dock</option><option value="Handheld">Handheld</option><option value="FPV">FPV</option></select>
+        </div>
+        <div class="form-group" id="m-sim-group"><label>Simulator</label>
+          <label style="display:flex;align-items:center;gap:6px;height:34px;font-family:var(--mono);font-size:13px;cursor:pointer;"><input type="checkbox" id="m-sim"> Sim time</label>
+        </div>
+      </div>
+      <datalist id="pilot-list"></datalist>
+      <datalist id="uas-list"></datalist>
+      <button class="btn btn-accent" onclick="addManual()">Add Entry</button>
+    </div>
+  </div>
+
+  <!-- PILOT INFO -->
+  <div class="panel">
+    <div class="panel-header open" id="pilotinfo-toggle" onclick="togglePanel('pilotinfo-body','pilotinfo-toggle')">
+      Pilot Information<span class="toggle">▾</span>
+    </div>
+    <div class="panel-body open" id="pilotinfo-body">
+      <div class="manual-form" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr));">
+        <div class="form-group"><label>Pilot Name</label><input type="text" id="pilot-name" placeholder="e.g. Cary Hann" oninput="onSettingChange('pilotName',this.value.trim())"></div>
+        <div class="form-group" id="cap-id-group"><label>CAP ID</label><input type="text" id="cap-id" placeholder="e.g. 123456" oninput="onSettingChange('capId',this.value.trim())"></div>
+        <div class="form-group"><label>Part 107 License Number</label><input type="text" id="part107-num" placeholder="e.g. FA17xxxxxxxx" oninput="onSettingChange('part107Num',this.value.trim())"></div>
+        <div class="form-group"><label>Part 107 Date Issued</label><input type="date" id="part107-issued" oninput="onSettingChange('part107Issued',this.value)"></div>
+        <div class="form-group"><label>Biennial Recurrency Date</label><input type="date" id="part107-recurrency" oninput="onSettingChange('part107Recurrency',this.value)"></div>
+      </div>
+      <p style="font-size:12px;color:var(--text3);font-family:var(--mono);margin-top:6px;">Saved in this browser (localStorage). Auto-filled from the Pilot column when importing a CSV.</p>
+    </div>
+  </div>
+
+  <!-- DAILY TOTALS -->
+  <div id="daily-totals"></div>
+
+  <!-- ORG BREAKDOWN -->
+  <div id="org-breakdown"></div>
+
+  <!-- TOOLBAR -->
+  <div class="toolbar">
+    <input type="text" id="search" placeholder="Search pilot, UAS, date…" oninput="renderTable()">
+    <select id="filter-uas" onchange="renderTable()"><option value="">All aircraft</option></select>
+    <select id="filter-org" onchange="renderTable()">
+      <option value="">All sites</option><option value="Dock">Dock</option><option value="Handheld">Handheld</option><option value="FPV">FPV</option>
+    </select>
+    <select id="filter-sim" onchange="renderTable()">
+      <option value="">Real + Sim</option><option value="real">Real only</option><option value="sim">Sim only</option>
+    </select>
+    <select id="sort-sel" onchange="renderTable()">
+      <option value="date-desc">Date: newest first</option>
+      <option value="date-asc">Date: oldest first</option>
+      <option value="dur-desc">Duration: longest first</option>
+      <option value="dur-asc">Duration: shortest first</option>
+      <option value="uas-asc">Aircraft: A–Z</option>
+    </select>
+    <span style="font-size:11px;color:var(--text3);font-family:var(--mono);margin-left:auto;" id="record-count"></span>
+  </div>
+
+  <!-- TABLE -->
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th onclick="sortBy('date')">Date</th>
+        <th onclick="sortBy('uas')">UAS / Tail</th>
+        <th onclick="sortBy('dur')">Duration</th>
+        <th onclick="sortBy('org')">Site</th>
+        <th onclick="sortBy('sim')">Sim</th>
+        <th></th>
+      </tr></thead>
+      <tbody id="table-body"><tr><td colspan="6"><div class="empty-state"><p><span class="spinner"></span>Loading…</p></div></td></tr></tbody>
+    </table>
+    <div class="row-count" id="row-count-footer"></div>
+  </div>
+</main>
+
+<div id="toast"></div>
+
+<!-- SIGNATURE CAPTURE MODAL (shown right before PDF generation) -->
+<div id="sig-modal-backdrop">
+  <div class="sig-modal">
+    <h3>Sign &amp; Generate PDF</h3>
+    <p>Draw your signature below. It will be dated with today's date and embedded in the PDF you're about to generate.</p>
+    <div style="background:#fff;border:1px solid var(--border);border-radius:6px;display:inline-block;touch-action:none;">
+      <canvas id="sig-canvas" width="500" height="140" style="display:block;cursor:crosshair;border-radius:6px;"></canvas>
+    </div>
+    <div class="sig-modal-actions">
+      <button class="btn" onclick="clearSigCanvas()">Clear</button>
+      <button class="btn" onclick="closeSignatureModal()">Cancel</button>
+      <button class="btn btn-accent" onclick="confirmSignatureAndGenerate()">Generate PDF</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── STATE ─────────────────────────────────────────────────────────────────────
+var flights=[], csvHeaders=[], csvRows=[];
+var settings={pilotName:'',capId:'',part107Num:'',part107Issued:'',part107Recurrency:''};
+var pendingPdfKind=null;
+
+// ══════════════════════════════════════════════════════════════════════════════
+// LOCAL DATA LAYER (localStorage) + google.script.run shim
+//
+// This static build replaces the Google Apps Script backend. All flight data
+// lives in THIS browser via localStorage, so each person who opens the page
+// keeps their own private logbook. Nothing is uploaded anywhere. Exports
+// (PDF, xlsx) download straight to the device.
+// ══════════════════════════════════════════════════════════════════════════════
+var LS_FLIGHTS='suas_flights', LS_SETTINGS='suas_settings', LS_DEDUP='suas_dedup_done';
+var ORG_MIGRATION={A:'Dock',B:'Handheld',C:'FPV'}, DEFAULT_ORG='Dock';
+
+function _uuid(){
+  if(window.crypto&&crypto.getRandomValues){
+    var a=new Uint8Array(8); crypto.getRandomValues(a);
+    return Array.prototype.map.call(a,function(b){return ('0'+b.toString(16)).slice(-2);}).join('');
+  }
+  return (Date.now().toString(16)+Math.random().toString(16).slice(2)).slice(0,12);
+}
+function _toBool(v){ return v===true||v===1||v==='1'||String(v).toLowerCase()==='true'; }
+function _pad2(n){ return n<10?'0'+n:''+n; }
+function _takeoffKey(v){
+  if(!v) return '';
+  if(v instanceof Date) return v.getFullYear()+'-'+_pad2(v.getMonth()+1)+'-'+_pad2(v.getDate())+' '+_pad2(v.getHours())+':'+_pad2(v.getMinutes());
+  var s=String(v).trim();
+  var m=s.match(/^(\d{4}-\d{2}-\d{2})[T ](\d{1,2}):(\d{2})/);
+  return m?m[1]+' '+_pad2(+m[2])+':'+m[3]:s;
+}
+function _fingerprint(pilot,takeoffOrDate,uas,durationMins){
+  return String(pilot||'').toLowerCase().trim()+'|'+
+         String(takeoffOrDate||'').trim()+'|'+
+         String(uas||'').toLowerCase().trim()+'|'+
+         Math.round(durationMins*60);
+}
+function _cleanPilot(p){
+  var s=String(p||'').trim().replace(/['"]/g,'');
+  var m=s.match(/^([^@]+)@/);
+  if(!m) return s;
+  var parts=m[1].split('.');
+  var first=parts[0]?parts[0].charAt(0).toUpperCase()+parts[0].slice(1):'';
+  var last=parts[1]?parts[1].charAt(0).toUpperCase()+parts[1].slice(1):'';
+  return (first+(last?' '+last:'')).trim();
+}
+// "SkydioX10-h6v4" -> Skydio | X10 | h6v4  (split at the case boundary, not the first digit)
+function _parseUasTail(uas){
+  if(!uas) return {make:'',model:'',last4:''};
+  var dash=uas.indexOf('-');
+  var last4=dash>=0?uas.slice(dash+1):'';
+  var base=(dash>=0?uas.slice(0,dash):uas).trim();
+  if(!base) return {make:'',model:'',last4:last4};
+  var spaced=base.match(/^([A-Za-z]+)[\s_]+(.+)$/);
+  if(spaced) return {make:spaced[1],model:spaced[2],last4:last4};
+  if(!/[a-z]/.test(base)) return {make:'',model:base,last4:last4};
+  var cased=base.match(/^([A-Za-z]*?[a-z])([A-Z]+\d.*)$/);
+  if(cased) return {make:cased[1],model:cased[2],last4:last4};
+  var digit=base.match(/^([A-Za-z]+)(\d.*)$/);
+  if(digit) return {make:digit[1],model:digit[2],last4:last4};
+  return {make:'',model:base,last4:last4};
+}
+
+var DB={
+  _readFlights:function(){
+    try{ var a=JSON.parse(localStorage.getItem(LS_FLIGHTS)||'[]'); return Array.isArray(a)?a:[]; }
+    catch(e){ return []; }
+  },
+  _writeFlights:function(arr){ localStorage.setItem(LS_FLIGHTS,JSON.stringify(arr)); },
+  _readSettings:function(){
+    try{ var o=JSON.parse(localStorage.getItem(LS_SETTINGS)||'{}'); return (o&&typeof o==='object')?o:{}; }
+    catch(e){ return {}; }
+  },
+  _writeSettings:function(o){ localStorage.setItem(LS_SETTINGS,JSON.stringify(o)); },
+
+  getFlights:function(){
+    var arr=DB._readFlights(), changed=false;
+    var out=arr.map(function(r){
+      var org=r.org||DEFAULT_ORG;
+      if(ORG_MIGRATION[org]){ org=ORG_MIGRATION[org]; changed=true; }
+      return { id:r.id, pilot:r.pilot||'', date:isoDate(r.date||''),
+        takeoff:_takeoffKey(r.takeoff||''), uas:r.uas||'',
+        duration:parseFloat(r.duration)||0, org:org, sim:_toBool(r.sim) };
+    }).filter(function(r){return r.id;});
+    if(changed) DB._writeFlights(out);
+    return out;
+  },
+  addFlight:function(flight){
+    var arr=DB._readFlights(), id=_uuid();
+    arr.push({ id:id, pilot:flight.pilot||'', date:flight.date||'',
+      takeoff:flight.takeoff||'', uas:flight.uas||'',
+      duration:parseFloat(flight.duration)||0, org:flight.org||DEFAULT_ORG, sim:!!flight.sim });
+    DB._writeFlights(arr);
+    return id;
+  },
+  updateFlight:function(id,org,sim){
+    var arr=DB._readFlights(), hit=false;
+    for(var i=0;i<arr.length;i++){ if(String(arr[i].id)===String(id)){ arr[i].org=org; arr[i].sim=!!sim; hit=true; break; } }
+    if(hit) DB._writeFlights(arr);
+    return hit;
+  },
+  deleteFlight:function(id){
+    var arr=DB._readFlights(), n=arr.length;
+    arr=arr.filter(function(r){return String(r.id)!==String(id);});
+    if(arr.length!==n){ DB._writeFlights(arr); return true; }
+    return false;
+  },
+  clearAllFlights:function(){ DB._writeFlights([]); return true; },
+  removeDuplicateFlights:function(){
+    var arr=DB._readFlights(), seen={}, keep=[];
+    arr.forEach(function(r){
+      var fp=_fingerprint(r.pilot, _takeoffKey(r.takeoff)||isoDate(r.date||''), r.uas, parseFloat(r.duration)||0);
+      if(seen[fp]) return; seen[fp]=true; keep.push(r);
+    });
+    var removed=arr.length-keep.length;
+    if(removed>0) DB._writeFlights(keep);
+    return {removed:removed, kept:keep.length};
+  },
+  getSettings:function(){ return DB._readSettings(); },
+  setSetting:function(key,value){ var o=DB._readSettings(); o[key]=value; DB._writeSettings(o); return true; },
+
+  loadAll:function(){
+    var cleanup=null;
+    try{
+      if(localStorage.getItem(LS_DEDUP)!=='yes'){
+        cleanup=DB.removeDuplicateFlights();
+        localStorage.setItem(LS_DEDUP,'yes');
+      }
+    }catch(e){}
+    return { flights:DB.getFlights(), settings:DB.getSettings(), email:'', cleanup:cleanup };
+  },
+
+  importCsvRows:function(rows,cols,fallbackPilot,org,sim){
+    var isSeconds=!!cols.durationCol && cols.durationCol.toLowerCase().indexOf('second')>=0;
+    var orgVal=org||DEFAULT_ORG, simVal=!!sim;
+    var arr=DB._readFlights(), existing={};
+    arr.forEach(function(r){
+      existing[_fingerprint(r.pilot, _takeoffKey(r.takeoff)||isoDate(r.date||''), r.uas, parseFloat(r.duration)||0)]=true;
+    });
+    var added=0, skipped=0;
+    rows.forEach(function(src){
+      var rawDur=parseFloat(src[cols.durationCol]);
+      if(isNaN(rawDur)){ skipped++; return; }
+      var dur=isSeconds?rawDur/60:rawDur;
+      var takeoff=_takeoffKey(src[cols.dateCol]);
+      var date=isoDate(takeoff);
+      var uas=String(src[cols.uasCol]||'Unknown').trim();
+      var pilot=(cols.pilotCol?_cleanPilot(src[cols.pilotCol]||''):'')||fallbackPilot||'Unknown Pilot';
+      var fp=_fingerprint(pilot, takeoff||date, uas, dur);
+      if(existing[fp]){ skipped++; return; }
+      existing[fp]=true;
+      arr.push({ id:_uuid(), pilot:pilot, date:date, takeoff:takeoff, uas:uas,
+        duration:Math.round(dur*1000)/1000, org:orgVal, sim:simVal });
+      added++;
+    });
+    if(added>0) DB._writeFlights(arr);
+    return {added:added, skipped:skipped};
+  },
+
+  // Builds the CAP UAV Logbook xlsx client-side with SheetJS and downloads it.
+  generateCAPLogbookXlsx:function(){
+    var flights=DB.getFlights();
+    if(!flights.length) return {error:'No flights to export.'};
+    if(typeof XLSX==='undefined') return {error:'Spreadsheet library not loaded.'};
+    var settings=DB.getSettings();
+    var sorted=flights.slice().sort(function(a,b){
+      return String(a.pilot).localeCompare(String(b.pilot))||String(a.date).localeCompare(String(b.date));
+    });
+    var W=18, rows=[];
+    var header=new Array(W).fill(null);
+    header[1]='UAV Logbook'; header[4]='Pilot Name:'; header[5]=settings.pilotName||'';
+    header[10]='CAPID:'; header[11]=settings.capId||'';
+    rows.push(header);
+    var note=new Array(W).fill(null);
+    note[2]='Flight time starts when UAV is powered on, and ends when powered off. Round flight time up to the next half minute.';
+    rows.push(note);
+    rows.push([null,'No.','Date','UAV Make','UAV Model','FAA Last 4','FLT Mins','FLT Hrs','IP Mins','IP Hrs','Tech Mins','Tech Hrs','SIM Mins','SIM Hrs','# Sorties','# FLTs','Location','Notes']);
+    var totalsAt=rows.length; rows.push(new Array(W).fill(null));
+    var fltMins=0, simMins=0, no=1;
+    sorted.forEach(function(f){
+      var dur=parseFloat(f.duration)||0, hrs=Math.round((dur/60)*1000)/1000, tail=_parseUasTail(f.uas);
+      var row=new Array(W).fill(null);
+      row[1]=no++; row[2]=f.date; row[3]=tail.make; row[4]=tail.model; row[5]=tail.last4;
+      if(f.sim){ row[12]=Math.round(dur*100)/100; row[13]=hrs; simMins+=dur; }
+      else { row[6]=Math.round(dur*100)/100; row[7]=hrs; fltMins+=dur; }
+      row[14]=1; row[15]=1; row[16]=''; row[17]='';
+      rows.push(row);
+    });
+    rows[totalsAt]=[null,null,null,null,null,null,
+      Math.round(fltMins*100)/100, Math.round((fltMins/60)*1000)/1000, 0,0,0,0,
+      Math.round(simMins*100)/100, Math.round((simMins/60)*1000)/1000,
+      sorted.length, sorted.length, null, null];
+    var summary=[['Metric','Flights','Minutes','Hours']];
+    summary.push(['Real flight time', sorted.filter(function(f){return !f.sim;}).length, Math.round(fltMins*100)/100, Math.round((fltMins/60)*1000)/1000]);
+    summary.push(['Simulator time', sorted.filter(function(f){return f.sim;}).length, Math.round(simMins*100)/100, Math.round((simMins/60)*1000)/1000]);
+    summary.push(['TOTAL', sorted.length, Math.round((fltMins+simMins)*100)/100, Math.round(((fltMins+simMins)/60)*1000)/1000]);
+    var wb=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'My Flight Log');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summary), 'Summary');
+    var name='CAP_UAV_Logbook_'+(settings.pilotName?settings.pilotName.replace(/\s+/g,'_').toLowerCase()+'_':'')+localISO()+'.xlsx';
+    XLSX.writeFile(wb, name);
+    return {name:name};
+  }
+};
+
+// Drop-in replacement for the Apps Script client bridge. DB methods run
+// synchronously; handlers are captured per call so nested chains stay safe.
+var google={ script:{ run:(function(){
+  var ok=null, bad=null;
+  var api={
+    withSuccessHandler:function(fn){ ok=fn; return api; },
+    withFailureHandler:function(fn){ bad=fn; return api; }
+  };
+  Object.keys(DB).forEach(function(name){
+    if(name.charAt(0)==='_') return;
+    api[name]=function(){
+      var cbOk=ok, cbBad=bad; ok=null; bad=null;
+      var args=Array.prototype.slice.call(arguments);
+      try{ var res=DB[name].apply(DB,args); if(cbOk) cbOk(res); }
+      catch(e){ if(cbBad) cbBad(e); else throw e; }
+      return api;
+    };
+  });
+  return api;
+})() } };
+
+
+// ── COLORS ────────────────────────────────────────────────────────────────────
+var PALETTE=[
+  {bg:'rgba(31,111,235,.10)',border:'rgba(31,111,235,.35)',text:'#1559c4',bar:'#1f6feb'},
+  {bg:'rgba(34,134,58,.10)',border:'rgba(34,134,58,.35)',text:'#22863a',bar:'#2da44e'},
+  {bg:'rgba(154,103,0,.10)',border:'rgba(154,103,0,.35)',text:'#9a6700',bar:'#bf8700'},
+  {bg:'rgba(207,34,46,.10)',border:'rgba(207,34,46,.35)',text:'#cf222e',bar:'#cf222e'},
+  {bg:'rgba(130,80,223,.10)',border:'rgba(130,80,223,.35)',text:'#7039c0',bar:'#8250df'},
+  {bg:'rgba(13,124,109,.10)',border:'rgba(13,124,109,.35)',text:'#0d7c6d',bar:'#1a9c8a'},
+];
+var colorMap={},colorIdx=0;
+function uasType(u){ var r=u||'Unknown'; return r.includes('-')?r.split('-')[0].trim():r; }
+function uasColor(t){ if(!colorMap[t]){colorMap[t]=PALETTE[colorIdx++%PALETTE.length];} return colorMap[t]; }
+
+// ── FORMATTING ────────────────────────────────────────────────────────────────
+function fmtDur(mins){ if(mins==null||isNaN(mins)) return '—'; return (parseFloat(mins)/60).toFixed(1)+' hrs'; }
+function fmtDate(d){
+  if(!d) return '—';
+  var m=String(d).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if(m){ var dt=new Date(+m[1],+m[2]-1,+m[3]); return dt.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}); }
+  return String(d);
+}
+function isoDate(d){
+  if(!d) return '';
+  var s=String(d).trim();
+  var iso=s.match(/^(\d{4}-\d{2}-\d{2})/); if(iso) return iso[1];
+  var sl=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+  if(sl){var yr=sl[3].length===2?'20'+sl[3]:sl[3];return yr+'-'+sl[1].padStart(2,'0')+'-'+sl[2].padStart(2,'0');}
+  return s;
+}
+// Local-calendar YYYY-MM-DD. Date.toISOString() converts to UTC first, which
+// rolls the date forward after ~8pm Eastern and made "Today" show tomorrow.
+function localISO(d){
+  d = d || new Date();
+  return d.getFullYear()+'-'+
+         String(d.getMonth()+1).padStart(2,'0')+'-'+
+         String(d.getDate()).padStart(2,'0');
+}
+function guessCol(headers,kws){
+  for(var k=0;k<kws.length;k++) for(var h=0;h<headers.length;h++)
+    if(headers[h].toLowerCase().indexOf(kws[k].toLowerCase())>=0) return headers[h];
+  return '';
+}
+
+// ── PANEL TOGGLE ──────────────────────────────────────────────────────────────
+function togglePanel(bodyId,headerId){
+  var body=document.getElementById(bodyId), header=document.getElementById(headerId);
+  var open=body.classList.toggle('open'); header.classList.toggle('open',open);
+}
+
+// ── TOAST ─────────────────────────────────────────────────────────────────────
+var toastTimer;
+function toast(msg,type){
+  var el=document.getElementById('toast');
+  el.textContent=msg; el.className='show '+(type||'');
+  clearTimeout(toastTimer); toastTimer=setTimeout(function(){el.className='';},3200);
+}
+
+// ── INIT: LOAD FROM SHEET ─────────────────────────────────────────────────────
+function init(){
+  checkPdfLibs();
+  // Render summary immediately with empty data so cards show before server returns
+  renderSummary();
+
+  google.script.run.withSuccessHandler(function(res){
+    if(!res) return;
+
+    flights=res.flights||[];
+    flights.forEach(function(f){uasColor(uasType(f.uas));});
+
+    settings=res.settings||settings;
+    var idMap={pilotName:'pilot-name',capId:'cap-id',part107Num:'part107-num',
+               part107Issued:'part107-issued',part107Recurrency:'part107-recurrency'};
+    Object.keys(idMap).forEach(function(k){
+      var el=document.getElementById(idMap[k]); if(el) el.value=settings[k]||'';
+    });
+
+    capMode=(settings.capMode!=='off');   // default on
+    applyCapMode();
+
+    var el=document.getElementById('signed-in');
+    if(el) el.textContent = res.email ? (res.email+' — private logbook') : 'Saved in this browser';
+
+    refresh();
+
+    // The automatic sweep only has work to do the first time it runs.
+    if(res.cleanup && res.cleanup.removed>0){
+      toast(res.cleanup.removed+' duplicate flights removed automatically','success');
+    }
+  }).withFailureHandler(function(e){
+    toast('Error loading: '+e.message,'error');
+  }).loadAll();
+}
+
+// ── PDF LIBRARY AVAILABILITY ──────────────────────────────────────────────────
+// jsPDF and autoTable load from cdnjs.cloudflare.com. Corporate endpoint
+// security, DNS filtering and some antivirus web-shields block CDNs, which
+// used to surface as an unexplained crash when a PDF button was pressed.
+// Detect it up front and say so plainly instead.
+function pdfLibsReady(){
+  return !window.PDF_LIB_BLOCKED &&
+         typeof window.jspdf!=='undefined' &&
+         typeof window.jspdf.jsPDF!=='undefined';
+}
+
+function checkPdfLibs(){
+  if(pdfLibsReady()) return;
+  ['btn-general','btn-cap','btn-logbook'].forEach(function(id){
+    var b=document.getElementById(id);
+    if(!b) return;
+    b.disabled=true;
+    b.title='PDF library blocked by network or security software. '+
+            'Allow cdnjs.cloudflare.com, then reload.';
+  });
+  var el=document.getElementById('signed-in');
+  if(el) el.textContent='PDF export unavailable — cdnjs.cloudflare.com is blocked';
+}
+
+// ── CAP MODE ──────────────────────────────────────────────────────────────────
+// When off, all CAP-specific UI is hidden: the CAP Summary PDF, the CAP
+// Logbook export and the CAP ID field. Persisted per user in their own Sheet.
+var capMode=true;
+
+function applyCapMode(){
+  var show=capMode?'':'none';
+  ['btn-cap','btn-logbook','cap-id-group'].forEach(function(id){
+    var el=document.getElementById(id); if(el) el.style.display=show;
+  });
+  var b=document.getElementById('btn-capmode');
+  if(b){
+    b.textContent='CAP: '+(capMode?'On':'Off');
+    b.style.borderColor=capMode?'var(--accent)':'var(--border)';
+    b.style.color=capMode?'var(--accent)':'var(--text2)';
+  }
+}
+
+function toggleCapMode(){
+  capMode=!capMode;
+  applyCapMode();
+  onSettingChange('capMode',capMode?'on':'off');
+  toast('CAP features '+(capMode?'enabled':'hidden'));
+}
+
+function onSettingChange(key,value){
+  settings[key]=value;
+  google.script.run.withFailureHandler(function(e){toast('Save failed: '+e.message,'error');}).setSetting(key,value);
+}
+
+// ── SUMMARY ───────────────────────────────────────────────────────────────────
+/**
+ * Totals for several trailing windows in one pass over the log, rather than
+ * a separate filter+reduce per window.
+ * @param {number[]} dayList e.g. [30, 90, 365]
+ * @return {Object} keyed by day count -> {count, mins}
+ */
+function recentWindows(dayList){
+  var out={}, cuts=[];
+  dayList.forEach(function(days){
+    var c=new Date(); c.setHours(0,0,0,0); c.setDate(c.getDate()-days);
+    cuts.push({days:days, iso:localISO(c)});
+    out[days]={count:0, mins:0};
+  });
+  flights.forEach(function(f){
+    if(!f.date) return;
+    var mins=parseFloat(f.duration)||0;
+    for(var i=0;i<cuts.length;i++){
+      if(f.date>=cuts[i].iso){ out[cuts[i].days].count++; out[cuts[i].days].mins+=mins; }
+    }
+  });
+  return out;
+}
+
+function renderSummary(){
+  var realMins=flights.filter(function(f){return !f.sim;}).reduce(function(s,f){return s+(parseFloat(f.duration)||0);},0);
+  var simMins=flights.filter(function(f){return f.sim;}).reduce(function(s,f){return s+(parseFloat(f.duration)||0);},0);
+  var total=realMins+simMins;
+  var todayISO=localISO();
+  var todayFlights=flights.filter(function(f){return f.date===todayISO;});
+  var todayMins=todayFlights.reduce(function(s,f){return s+(parseFloat(f.duration)||0);},0);
+  var _w=recentWindows([30,90,365]), w30=_w[30], w90=_w[90], w365=_w[365];
+  var latest=flights.length?[...flights].sort(function(a,b){return b.date.localeCompare(a.date);})[0].date:null;
+  document.getElementById('summary').innerHTML=
+    '<div class="stat-card highlight"><div class="stat-label">Today\'s Flight Time</div><div class="stat-value">'+(todayMins>0?fmtDur(todayMins):'—')+'</div><div class="stat-sub">'+todayFlights.length+' flight'+(todayFlights.length!==1?'s':'')+' today</div></div>'+
+    '<div class="stat-card"><div class="stat-label">Flight Time (Real)</div><div class="stat-value">'+fmtDur(realMins)+'</div><div class="stat-sub">'+Math.round(realMins)+' min · no sim</div></div>'+
+    '<div class="stat-card"><div class="stat-label">Sim Time</div><div class="stat-value">'+fmtDur(simMins)+'</div><div class="stat-sub">'+Math.round(simMins)+' min</div></div>'+
+    '<div class="stat-card"><div class="stat-label">Total (Incl. Sim)</div><div class="stat-value">'+fmtDur(total)+'</div><div class="stat-sub">'+Math.round(total)+' min</div></div>'+
+    '<div class="stat-card"><div class="stat-label">Last 30 Days</div><div class="stat-value">'+(w30.mins>0?fmtDur(w30.mins):'—')+'</div><div class="stat-sub">'+w30.count+' flight'+(w30.count!==1?'s':'')+'</div></div>'+
+    '<div class="stat-card"><div class="stat-label">Last 90 Days</div><div class="stat-value">'+(w90.mins>0?fmtDur(w90.mins):'—')+'</div><div class="stat-sub">'+w90.count+' flight'+(w90.count!==1?'s':'')+'</div></div>'+
+    '<div class="stat-card"><div class="stat-label">Last Year</div><div class="stat-value">'+(w365.mins>0?fmtDur(w365.mins):'—')+'</div><div class="stat-sub">'+w365.count+' flight'+(w365.count!==1?'s':'')+'</div></div>'+
+    '<div class="stat-card"><div class="stat-label">Total Flights</div><div class="stat-value">'+flights.length+'</div></div>'+
+    '<div class="stat-card"><div class="stat-label">Last Flight</div><div class="stat-value" style="font-size:16px;">'+(latest?fmtDate(latest):'—')+'</div></div>';
+}
+
+// ── DAILY TOTALS ──────────────────────────────────────────────────────────────
+function renderDailyTotals(){
+  var el=document.getElementById('daily-totals');
+  if(!flights.length){el.innerHTML='';return;}
+  var byDay={};
+  flights.forEach(function(f){
+    var d=f.date||'Unknown';
+    if(!byDay[d]) byDay[d]={count:0,total:0,uas:new Set()};
+    byDay[d].count++; byDay[d].total+=parseFloat(f.duration)||0;
+    if(f.uas) byDay[d].uas.add(uasType(f.uas));
+  });
+  var days=Object.keys(byDay).sort(function(a,b){return a.localeCompare(b);});
+  var cum=0;
+  var dayData=days.map(function(d){ cum+=byDay[d].total; return Object.assign({date:d,cumMins:cum},byDay[d]); });
+  dayData.reverse();
+  el.innerHTML='<div class="section-title">Total by Day</div><div class="daily-table-wrap"><table>'+
+    '<thead><tr><th>Date</th><th>Flights</th><th>Aircraft</th><th>Day Total</th><th>Running Total</th></tr></thead><tbody>'+
+    dayData.map(function(d){
+      var uas=[...d.uas].join(', ');
+      return '<tr><td class="td-mono">'+fmtDate(d.date)+'</td>'+
+        '<td class="td-mono" style="text-align:center;">'+d.count+'</td>'+
+        '<td style="font-size:11px;color:var(--text3);font-family:var(--mono);">'+(uas||'—')+'</td>'+
+        '<td style="font-weight:500;white-space:nowrap;">'+fmtDur(d.total)+' <span style="font-size:11px;color:var(--text3);font-family:var(--mono);">'+Math.round(d.total)+'m</span></td>'+
+        '<td style="font-weight:600;color:var(--accent);white-space:nowrap;">'+fmtDur(d.cumMins)+' <span style="font-size:11px;color:var(--text3);font-family:var(--mono);font-weight:400;">'+Math.round(d.cumMins)+'m</span></td></tr>';
+    }).join('')+'</tbody></table></div>';
+}
+
+// ── SITE BREAKDOWN ────────────────────────────────────────────────────────────
+function renderOrgBreakdown(){
+  var el=document.getElementById('org-breakdown');
+  if(!flights.length){el.innerHTML='';return;}
+  var SITES=['Dock','Handheld','FPV'];
+  var orgs={Dock:{count:0,real:0,sim:0},Handheld:{count:0,real:0,sim:0},FPV:{count:0,real:0,sim:0}};
+  flights.forEach(function(f){
+    var o=f.org||'Dock';
+    if(!orgs[o]) orgs[o]={count:0,real:0,sim:0};
+    orgs[o].count++;
+    var d=parseFloat(f.duration)||0;
+    if(f.sim) orgs[o].sim+=d; else orgs[o].real+=d;
+  });
+  if(!SITES.some(function(o){return orgs[o].count>0;})){el.innerHTML='';return;}
+  var allReal=SITES.reduce(function(s,o){return s+orgs[o].real;},0);
+  var allSim=SITES.reduce(function(s,o){return s+orgs[o].sim;},0);
+  var allTotal=allReal+allSim;
+  var allCount=SITES.reduce(function(s,o){return s+orgs[o].count;},0);
+
+  function cell(mins,accent){
+    return '<td style="'+(accent?'font-weight:600;color:var(--accent);':'')+'white-space:nowrap;">'+fmtDur(mins)+' <span style="font-size:11px;color:var(--text3);font-family:var(--mono);font-weight:400;">'+Math.round(mins)+'m</span></td>';
+  }
+
+  el.innerHTML='<div class="section-title">By Site</div><div class="daily-table-wrap"><table>'+
+    '<thead><tr><th>Site</th><th>Flights</th><th>Flight (Real)</th><th>Sim</th><th>Total</th></tr></thead><tbody>'+
+    SITES.filter(function(o){return orgs[o].count>0;}).map(function(o){
+      var d=orgs[o]; var tot=d.real+d.sim;
+      var simCell=(o==='Handheld')?'<td class="td-mono" style="color:var(--text3);">—</td>':cell(d.sim);
+      return '<tr><td style="font-weight:700;font-size:14px;color:var(--accent);font-family:var(--cond);">'+o+'</td>'+
+        '<td class="td-mono" style="text-align:center;">'+d.count+'</td>'+
+        cell(d.real)+simCell+cell(tot,true)+'</tr>';
+    }).join('')+
+    '<tr style="background:rgba(0,0,0,.035);"><td style="font-weight:700;font-family:var(--cond);">ALL SITES</td>'+
+    '<td class="td-mono" style="text-align:center;">'+allCount+'</td>'+
+    cell(allReal)+cell(allSim)+cell(allTotal,true)+'</tr>'+
+    '</tbody></table></div>';
+}
+
+// ── TABLE ─────────────────────────────────────────────────────────────────────
+function getFiltered(){
+  var q=(document.getElementById('search').value||'').toLowerCase();
+  var fu=document.getElementById('filter-uas').value;
+  var fo=document.getElementById('filter-org').value;
+  var fs=document.getElementById('filter-sim').value;
+  var sort=document.getElementById('sort-sel').value;
+  var rows=flights.filter(function(f){
+    var simMatch=(!fs)||(fs==='sim'&&f.sim)||(fs==='real'&&!f.sim);
+    return (!q||(f.uas||'').toLowerCase().includes(q)||(f.date||'').includes(q)||(f.pilot||'').toLowerCase().includes(q))&&
+           (!fu||uasType(f.uas)===fu)&&(!fo||f.org===fo)&&simMatch;
+  });
+  var parts=sort.split('-'),col=parts[0],dir=parts[1];
+  rows.sort(function(a,b){
+    var va,vb;
+    if(col==='date'){va=a.date||'';vb=b.date||'';}
+    else if(col==='dur'){va=parseFloat(a.duration)||0;vb=parseFloat(b.duration)||0;}
+    else if(col==='org'){va=a.org||'';vb=b.org||'';}
+    else if(col==='sim'){va=a.sim?1:0;vb=b.sim?1:0;}
+    else{va=uasType(a.uas).toLowerCase();vb=uasType(b.uas).toLowerCase();}
+    if(va<vb) return dir==='asc'?-1:1;
+    if(va>vb) return dir==='asc'?1:-1;
+    return 0;
+  });
+  return rows;
+}
+
+function renderTable(){
+  var rows=getFiltered();
+  // reduce, not Math.max.apply — apply() spreads every flight as a separate
+  // argument and blows the call-stack argument limit on a large log.
+  var maxDur=flights.reduce(function(m,f){var d=parseFloat(f.duration)||0;return d>m?d:m;},1);
+  var tbody=document.getElementById('table-body');
+  if(!rows.length){
+    tbody.innerHTML='<tr><td colspan="6"><div class="empty-state"><p>No flight records yet.</p></div></td></tr>';
+    document.getElementById('row-count-footer').textContent='';
+    document.getElementById('record-count').textContent='';
+    updateFilters(); return;
+  }
+  tbody.innerHTML=rows.map(function(f){
+    var t=uasType(f.uas), c=uasColor(t);
+    var dur=parseFloat(f.duration)||0, bp=Math.round((dur/maxDur)*100);
+    var org=f.org||'Dock';
+    var orgOpts=['Dock','Handheld','FPV'].map(function(o){return '<option value="'+o+'"'+(o===org?' selected':'')+'>'+o+'</option>';}).join('');
+    // Handheld can't have sim time
+    var simDisabled=(org==='Handheld');
+    var simCell=simDisabled
+      ? '<td style="text-align:center;color:var(--text3);font-family:var(--mono);font-size:12px;">—</td>'
+      : '<td style="text-align:center;"><input type="checkbox" '+(f.sim?'checked':'')+' onchange="toggleSim(\''+f.id+'\',this.checked)" style="cursor:pointer;"></td>';
+    return '<tr'+(f.sim?' style="background:rgba(31,111,235,.04);"':'')+'>'+
+      '<td class="td-mono">'+fmtDate(f.date)+'</td>'+
+      '<td><span class="badge" style="background:'+c.bg+';border-color:'+c.border+';color:'+c.text+';">'+t+'</span></td>'+
+      '<td><div class="dur-wrap"><span style="font-weight:500;font-size:13px;">'+fmtDur(f.duration)+'</span>'+
+      '<div class="dur-bar-bg"><div class="dur-bar" style="width:'+bp+'%;background:'+c.bar+';"></div></div>'+
+      '<span class="td-mono">'+Math.round(dur)+'m</span></div></td>'+
+      '<td><select onchange="changeOrg(\''+f.id+'\',this.value)" style="padding:4px 6px;background:var(--bg3);border:1px solid var(--border);border-radius:5px;color:var(--text);font-family:var(--mono);font-size:12px;cursor:pointer;">'+orgOpts+'</select></td>'+
+      simCell+
+      '<td style="text-align:right;"><button class="del-btn" onclick="deleteRow(\''+f.id+'\')">✕</button></td>'+
+    '</tr>';
+  }).join('');
+  document.getElementById('row-count-footer').textContent=rows.length+' of '+flights.length+' records';
+  document.getElementById('record-count').textContent=rows.length+' records';
+  updateFilters();
+}
+
+// ── IN-TABLE EDITS ────────────────────────────────────────────────────────────
+function changeOrg(id,newOrg){
+  var f=flights.filter(function(x){return String(x.id)===String(id);})[0];
+  if(!f) return;
+  f.org=newOrg;
+  if(newOrg==='Handheld') f.sim=false; // Handheld can't be sim
+  google.script.run.withFailureHandler(function(e){toast('Update failed: '+e.message,'error');}).updateFlight(id,f.org,f.sim);
+  refresh();
+}
+function toggleSim(id,checked){
+  var f=flights.filter(function(x){return String(x.id)===String(id);})[0];
+  if(!f) return;
+  f.sim=checked;
+  google.script.run.withFailureHandler(function(e){toast('Update failed: '+e.message,'error');}).updateFlight(id,f.org||'Dock',f.sim);
+  refresh();
+}
+
+function updateFilters(){
+  var types=[...new Set(flights.map(function(f){return uasType(f.uas);}).filter(Boolean))].sort();
+  var sel=document.getElementById('filter-uas'), cur=sel.value;
+  sel.innerHTML='<option value="">All aircraft</option>'+types.map(function(t){return '<option value="'+t+'"'+(t===cur?' selected':'')+'>'+t+'</option>';}).join('');
+  document.getElementById('uas-list').innerHTML=types.map(function(t){return '<option value="'+t+'">';}).join('');
+  updateTypeSelect();
+  var pilots=[...new Set(flights.map(function(f){return f.pilot;}).filter(Boolean))].sort();
+  document.getElementById('pilot-list').innerHTML=pilots.map(function(p){return '<option value="'+p+'">';}).join('');
+}
+
+function sortBy(col){
+  var sel=document.getElementById('sort-sel'), cur=sel.value;
+  var map={date:'date-desc',uas:'uas-asc',dur:'dur-desc',org:'org-asc',sim:'sim-desc'};
+  var flip={'date-desc':'date-asc','date-asc':'date-desc','dur-desc':'dur-asc','dur-asc':'dur-desc','uas-asc':'uas-asc','org-asc':'org-asc','sim-desc':'sim-asc','sim-asc':'sim-desc'};
+  var t=map[col]; sel.value=(cur===t?flip[t]:t); renderTable();
+}
+
+function refresh(){ renderSummary(); renderTable(); renderDailyTotals(); renderOrgBreakdown(); }
+
+// ── CRUD ──────────────────────────────────────────────────────────────────────
+function deleteRow(id){
+  google.script.run.withSuccessHandler(function(){
+    flights=flights.filter(function(f){return String(f.id)!==String(id);});
+    refresh(); toast('Entry deleted','error');
+  }).withFailureHandler(function(e){toast('Delete failed: '+e.message,'error');}).deleteFlight(id);
+}
+
+/** Shows the "new type" text box only when ＋ Add new type… is chosen. */
+function onTypeChange(){
+  var isNew=document.getElementById('m-type').value==='__new__';
+  document.getElementById('m-newtype-group').style.display=isNew?'':'none';
+  if(isNew) document.getElementById('m-newtype').focus();
+}
+
+/** Rebuilds the Aircraft Type dropdown from types already in the log. */
+function updateTypeSelect(){
+  var sel=document.getElementById('m-type');
+  if(!sel) return;
+  var cur=sel.value;
+  var types=[...new Set(flights.map(function(f){return uasType(f.uas);}).filter(Boolean))].sort();
+  sel.innerHTML=types.map(function(t){return '<option value="'+t+'">'+t+'</option>';}).join('')+
+                '<option value="__new__">＋ Add new type…</option>';
+  if(cur && (types.indexOf(cur)>=0||cur==='__new__')) sel.value=cur;
+  else if(!types.length) sel.value='__new__';
+  onTypeChange();
+}
+
+function addManual(){
+  var pilot=document.getElementById('m-pilot').value.trim();
+  var date=document.getElementById('m-date').value;
+  var typeSel=document.getElementById('m-type').value;
+  var type=(typeSel==='__new__'?document.getElementById('m-newtype').value:typeSel).trim();
+  var tail=document.getElementById('m-tail').value.trim();
+  var dur=document.getElementById('m-dur').value;
+  var org=document.getElementById('m-org').value||'Dock';
+  var sim=(org!=='Handheld')&&document.getElementById('m-sim').checked;
+
+  if(!pilot||!date||!type||!dur){toast('Please fill pilot, date, aircraft type and duration','error');return;}
+
+  // Stored as Type-Tail so the existing type-derivation, PDF grouping and
+  // CAP xlsx make/model parsing all keep working unchanged.
+  var uas=tail?(type+'-'+tail):type;
+
+  // Stamp the current clock time onto the takeoff value. Without it, two
+  // legitimate flights logged on the same date with the same aircraft and
+  // duration would share a fingerprint, and the automatic duplicate sweep
+  // would delete one of them.
+  var now=new Date();
+  var takeoff=isoDate(date)+' '+String(now.getHours()).padStart(2,'0')+':'+
+              String(now.getMinutes()).padStart(2,'0');
+
+  var flight={pilot:pilot,date:isoDate(date),takeoff:takeoff,uas:uas,duration:parseFloat(dur),org:org,sim:sim};
+  google.script.run.withSuccessHandler(function(newId){
+    flight.id=newId; flights.push(flight); uasColor(uasType(flight.uas)); refresh();
+    document.getElementById('m-pilot').value='';document.getElementById('m-date').value='';
+    document.getElementById('m-tail').value='';document.getElementById('m-dur').value='';
+    document.getElementById('m-newtype').value='';
+    document.getElementById('m-sim').checked=false;
+    updateTypeSelect();
+    if(type) document.getElementById('m-type').value=type; // keep type for next entry
+    onTypeChange();
+    toast('Entry added ✓','success');
+  }).withFailureHandler(function(e){toast('Add failed: '+e.message,'error');}).addFlight(flight);
+}
+
+// Disable the sim checkbox when Handheld is selected (Handheld can't be sim)
+function onManualOrgChange(){
+  var org=document.getElementById('m-org').value;
+  var simBox=document.getElementById('m-sim');
+  var grp=document.getElementById('m-sim-group');
+  if(org==='Handheld'){ simBox.checked=false; simBox.disabled=true; grp.style.opacity='.4'; }
+  else { simBox.disabled=false; grp.style.opacity='1'; }
+}
+function onImportOrgChange(){
+  var org=document.querySelector('input[name="import-org"]:checked').value;
+  var simBox=document.getElementById('import-sim');
+  var wrap=document.getElementById('import-sim-wrap');
+  if(org==='Handheld'){ simBox.checked=false; simBox.disabled=true; wrap.style.opacity='.4'; }
+  else { simBox.disabled=false; wrap.style.opacity='1'; }
+}
+
+function removeDuplicates(){
+  if(!confirm('Scan the log and remove duplicate flights?\n\nA duplicate is the same pilot, takeoff time, aircraft and duration. The earliest copy of each is kept.')) return;
+  var btn=document.getElementById('btn-dedup');
+  var orig=btn.innerHTML;
+  btn.disabled=true; btn.innerHTML='<span class="spinner"></span>Scanning…';
+  google.script.run
+    .withSuccessHandler(function(res){
+      btn.disabled=false; btn.innerHTML=orig;
+      if(res.removed>0) toast(res.removed+' duplicates removed — '+res.kept+' flights remain','success');
+      else toast('No duplicates found','success');
+      google.script.run.withSuccessHandler(function(data){
+        flights=data||[]; flights.forEach(function(f){uasColor(uasType(f.uas));}); refresh();
+      }).getFlights();
+    })
+    .withFailureHandler(function(e){
+      btn.disabled=false; btn.innerHTML=orig;
+      toast('Cleanup failed: '+e.message,'error');
+    })
+    .removeDuplicateFlights();
+}
+
+function clearAll(){
+  if(!confirm('Delete all flight records? This cannot be undone.')) return;
+  google.script.run.withSuccessHandler(function(){flights=[];refresh();toast('All records cleared');})
+    .withFailureHandler(function(e){toast('Error: '+e.message,'error');}).clearAllFlights();
+}
+
+// ── CSV IMPORT ────────────────────────────────────────────────────────────────
+function parseCSVRows(text){
+  // Strip UTF-8 BOM if present (Excel often adds one)
+  if(text.charCodeAt(0)===0xFEFF) text=text.slice(1);
+  var results=[],row=[],field='',inQuote=false;
+  for(var i=0;i<text.length;i++){
+    var ch=text[i];
+    if(inQuote){
+      if(ch==='"'&&text[i+1]==='"'){field+='"';i++;}
+      else if(ch==='"'){inQuote=false;}
+      else{field+=ch;}
+    }else{
+      if(ch==='"'){inQuote=true;}
+      else if(ch===','){row.push(field);field='';}
+      else if(ch==='\n'||ch==='\r'){
+        if(ch==='\r'&&text[i+1]==='\n')i++;
+        row.push(field);results.push(row);row=[];field='';
+      }else{field+=ch;}
+    }
+  }
+  if(field||row.length){row.push(field);results.push(row);}
+  return results;
+}
+function parseCSV(text){
+  var rows=parseCSVRows(text);
+  if(rows.length<2) return{headers:[],data:[]};
+  var headers=rows[0].map(function(h){return h.trim();});
+  var data=rows.slice(1).map(function(vals){
+    var obj={}; headers.forEach(function(h,i){obj[h]=(vals[i]||'').trim();}); return obj;
+  }).filter(function(r){return Object.values(r).some(function(v){return v;});});
+  return{headers:headers,data:data};
+}
+
+document.getElementById('file-input').addEventListener('change',function(e){
+  var f=e.target.files[0]; if(!f) return;
+  var r=new FileReader();
+  r.onload=function(ev){processCSVText(ev.target.result,f.name);};
+  r.readAsText(f);
+});
+var dz=document.getElementById('drop-zone');
+dz.addEventListener('dragover',function(e){e.preventDefault();dz.classList.add('over');});
+dz.addEventListener('dragleave',function(){dz.classList.remove('over');});
+dz.addEventListener('drop',function(e){
+  e.preventDefault();dz.classList.remove('over');
+  var f=e.dataTransfer.files[0]; if(!f) return;
+  var r=new FileReader();
+  r.onload=function(ev){processCSVText(ev.target.result,f.name);};
+  r.readAsText(f);
+});
+
+function processCSVText(text,name){
+  var parsed=parseCSV(text);
+  if(!parsed.headers.length){toast('Could not parse CSV','error');return;}
+  csvHeaders=parsed.headers; csvRows=parsed.data;
+  document.getElementById('csv-info').textContent='"'+name+'" — '+parsed.data.length+' rows';
+  function populate(selId,kws){
+    var sel=document.getElementById(selId);
+    sel.innerHTML=parsed.headers.map(function(h){return '<option value="'+h+'">'+h+'</option>';}).join('');
+    var guess=guessCol(parsed.headers,kws); if(guess) sel.value=guess;
+  }
+  populate('map-pilot',['pilot','operator','remote pilot','pic','name']);
+  populate('map-date',['local takeoff time','takeoff','date','day','flight_date']);
+  populate('map-uas',['vehicle','uas','type','aircraft','model','drone','platform']);
+  populate('map-dur',['duration','minutes','time','mins','flight_time','airtime']);
+  document.getElementById('col-map-wrap').style.display='block';
+  document.getElementById('import-status').textContent='';
+}
+
+function importMapped(){
+  var pilotCol=document.getElementById('map-pilot').value;
+  var dateCol=document.getElementById('map-date').value;
+  var uasCol=document.getElementById('map-uas').value;
+  var durCol=document.getElementById('map-dur').value;
+  var fallback=document.getElementById('fallback-pilot').value.trim()||'Unknown Pilot';
+  var org=document.querySelector('input[name="import-org"]:checked').value||'Dock';
+  var sim=(org!=='Handheld')&&document.getElementById('import-sim').checked;
+  if(!dateCol||!uasCol||!durCol){toast('Please map at least Date, UAS, and Duration columns','error');return;}
+
+  document.getElementById('import-btn').disabled=true;
+  document.getElementById('import-status').innerHTML='<span class="spinner"></span>Importing…';
+
+  var cols={pilotCol:pilotCol,dateCol:dateCol,uasCol:uasCol,durationCol:durCol};
+  google.script.run
+    .withSuccessHandler(function(result){
+      document.getElementById('import-btn').disabled=false;
+      document.getElementById('import-status').textContent=
+        result.added+' imported · '+result.skipped+' skipped (duplicate or invalid)';
+      toast(result.added+' flights imported ✓','success');
+      google.script.run.withSuccessHandler(function(data){
+        flights=data||[]; flights.forEach(function(f){uasColor(uasType(f.uas));}); refresh();
+      }).getFlights();
+      csvHeaders=[];csvRows=[];
+    })
+    .withFailureHandler(function(e){
+      document.getElementById('import-btn').disabled=false;
+      toast('Import failed: '+e.message,'error');
+    })
+    .importCsvRows(csvRows,cols,fallback,org,sim);
+}
+
+function cancelImport(){
+  document.getElementById('col-map-wrap').style.display='none';
+  document.getElementById('file-input').value='';
+  csvHeaders=[];csvRows=[];
+}
+
+// ── SIGNATURE MODAL (captured live, at PDF generation time) ───────────────────
+var sigCtx=null, sigDrawing=false, sigLastX=0, sigLastY=0, sigHasDrawn=false;
+
+function openSignatureModal(kind){
+  if(!flights.length){toast('No flights to export','error');return;}
+  if(!pdfLibsReady()){
+    toast('PDF library blocked — allow cdnjs.cloudflare.com and reload','error');
+    return;
+  }
+  pendingPdfKind=kind;
+  document.getElementById('sig-modal-backdrop').classList.add('show');
+  var canvas=document.getElementById('sig-canvas');
+  sigCtx=canvas.getContext('2d');
+  sigCtx.fillStyle='#fff';sigCtx.fillRect(0,0,canvas.width,canvas.height);
+  sigCtx.strokeStyle='#1a1a2e';sigCtx.lineWidth=2.2;sigCtx.lineCap='round';sigCtx.lineJoin='round';
+  sigHasDrawn=false;
+
+  function pos(e){
+    var rect=canvas.getBoundingClientRect();
+    var cx=(e.touches?e.touches[0].clientX:e.clientX)-rect.left;
+    var cy=(e.touches?e.touches[0].clientY:e.clientY)-rect.top;
+    return{x:cx*(canvas.width/rect.width),y:cy*(canvas.height/rect.height)};
+  }
+  canvas.onmousedown=function(e){e.preventDefault();sigDrawing=true;sigHasDrawn=true;var p=pos(e);sigLastX=p.x;sigLastY=p.y;};
+  canvas.onmousemove=function(e){if(!sigDrawing)return;e.preventDefault();var p=pos(e);sigCtx.beginPath();sigCtx.moveTo(sigLastX,sigLastY);sigCtx.lineTo(p.x,p.y);sigCtx.stroke();sigLastX=p.x;sigLastY=p.y;};
+  canvas.onmouseup=function(){sigDrawing=false;};
+  canvas.onmouseleave=function(){sigDrawing=false;};
+  canvas.ontouchstart=function(e){e.preventDefault();sigDrawing=true;sigHasDrawn=true;var p=pos(e);sigLastX=p.x;sigLastY=p.y;};
+  canvas.ontouchmove=function(e){if(!sigDrawing)return;e.preventDefault();var p=pos(e);sigCtx.beginPath();sigCtx.moveTo(sigLastX,sigLastY);sigCtx.lineTo(p.x,p.y);sigCtx.stroke();sigLastX=p.x;sigLastY=p.y;};
+  canvas.ontouchend=function(){sigDrawing=false;};
+}
+
+function clearSigCanvas(){
+  var canvas=document.getElementById('sig-canvas');
+  sigCtx.fillStyle='#fff';sigCtx.fillRect(0,0,canvas.width,canvas.height);
+  sigHasDrawn=false;
+}
+
+function closeSignatureModal(){
+  document.getElementById('sig-modal-backdrop').classList.remove('show');
+  pendingPdfKind=null;
+}
+
+function confirmSignatureAndGenerate(){
+  var canvas=document.getElementById('sig-canvas');
+  var dataUrl=sigHasDrawn?canvas.toDataURL('image/png'):'';
+  var kind=pendingPdfKind;
+  var sigDate=localISO();
+  closeSignatureModal();
+  generatePdf(kind,dataUrl,sigDate);
+}
+
+// ── POLISHED PDF GENERATION (jsPDF + autoTable, then upload to Drive) ─────────
+function pdfPalette(){ return {BLACK:[0,0,0],DARK:[40,40,40],MID:[90,90,90],LIGHT:[150,150,150],RULE:[200,200,200],OFFWHITE:[245,245,245],WHITE:[255,255,255]}; }
+
+function drawPDFHeader(doc,title,subtitle,pageW,margin,col){
+  var pal=pdfPalette();
+  var generated=new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'});
+  doc.setDrawColor.apply(doc,pal.RULE);doc.setLineWidth(0.4);doc.line(margin,14,margin+col,14);
+  doc.setFont('helvetica','bold');doc.setFontSize(18);doc.setTextColor.apply(doc,pal.BLACK);
+  doc.text(title,margin,12);
+  doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor.apply(doc,pal.LIGHT);
+  doc.text(subtitle,margin+col,8,{align:'right'});
+  doc.text('Generated: '+generated,margin+col,13,{align:'right'});
+}
+
+function drawPDFFooter(doc,pageH,margin,col){
+  var pal=pdfPalette();
+  var pn=doc.internal.getCurrentPageInfo().pageNumber;
+  var tot=doc.internal.getNumberOfPages();
+  doc.setDrawColor.apply(doc,pal.RULE);doc.setLineWidth(0.2);doc.line(margin,pageH-12,margin+col,pageH-12);
+  doc.setFontSize(7);doc.setTextColor.apply(doc,pal.LIGHT);doc.setFont('helvetica','normal');
+  doc.text('sUAS Flight Log  |  Page '+pn+' of '+tot,margin,pageH-8);
+  doc.text('For verification purposes only',margin+col,pageH-8,{align:'right'});
+}
+
+function calcRecurrencyExpiry(recurrencyDate){
+  if(!recurrencyDate) return null;
+  var d=new Date(recurrencyDate+'T00:00:00');
+  d.setMonth(d.getMonth()+24);
+  return d;
+}
+function recurrencyStatus(expiryDate){
+  if(!expiryDate) return null;
+  var now=new Date(); now.setHours(0,0,0,0);
+  var diff=Math.round((expiryDate-now)/(1000*60*60*24));
+  if(diff<0)   return {label:'EXPIRED',color:[220,50,50],days:diff};
+  if(diff<=60) return {label:'EXPIRES SOON',color:[200,120,0],days:diff};
+  return       {label:'CURRENT',color:[40,150,80],days:diff};
+}
+
+function drawPilotCredentialBlock(doc,y,margin,col,includeCAPID){
+  var pal=pdfPalette();
+  var pilotName=settings.pilotName||'';
+  var capId=settings.capId||'';
+  var part107Num=settings.part107Num||'';
+  var part107Issued=settings.part107Issued||'';
+  var part107Recurrency=settings.part107Recurrency||'';
+  var expiry=calcRecurrencyExpiry(part107Recurrency);
+  var status=recurrencyStatus(expiry);
+  var boxH=(part107Num||part107Issued||part107Recurrency)?28:14;
+  doc.setFillColor.apply(doc,pal.OFFWHITE);doc.setDrawColor.apply(doc,pal.RULE);doc.setLineWidth(0.2);
+  doc.rect(margin,y,col,boxH,'FD');
+  var x=margin+5; var rowY=y+7;
+  doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setTextColor.apply(doc,pal.DARK);
+  doc.text(pilotName||'—',x,rowY);
+  if(includeCAPID&&capId){
+    doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor.apply(doc,pal.MID);
+    doc.text('CAP ID: '+capId, margin+col-5, rowY, {align:'right'});
+  }
+  if(boxH>14){
+    var row2Y=y+18;
+    doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor.apply(doc,pal.MID);
+    var credLine='';
+    if(part107Num)    credLine+='Part 107: '+part107Num;
+    if(part107Issued) credLine+=(credLine?' · ':'')+'Issued: '+fmtDate(part107Issued);
+    if(credLine) doc.text(credLine, x, row2Y);
+    if(expiry&&status){
+      var exStr=fmtDate(localISO(expiry));
+      var daysStr=status.days>=0?'('+status.days+' days remaining)':'('+Math.abs(status.days)+' days ago)';
+      var recLine='Recurrency Expires: '+exStr+'  '+daysStr+'  ['+status.label+']';
+      doc.setFont('helvetica','bold');doc.setFontSize(7);doc.setTextColor.apply(doc,status.color);
+      doc.text(recLine, margin+col-5, row2Y, {align:'right'});
+    }
+  }
+  return y+boxH+6;
+}
+
+function buildRegTable(doc,sorted,totalMins,totalStr,y,margin,col,pageH){
+  var pal=pdfPalette();
+  var byReg={};
+  sorted.forEach(function(f){
+    var raw=f.uas||'Unknown';
+    var k=raw.indexOf('-')>=0?raw.split('-')[0].trim():raw;
+    if(!byReg[k]) byReg[k]={count:0,total:0};
+    byReg[k].count++; byReg[k].total+=parseFloat(f.duration)||0;
+  });
+  var regEntries=Object.keys(byReg).sort().map(function(k){return [k,byReg[k]];});
+  doc.setFont('helvetica','bold');doc.setFontSize(7);doc.setTextColor.apply(doc,pal.LIGHT);
+  doc.text('HOURS BY AIRCRAFT TYPE',margin,y);
+  y+=2;doc.setDrawColor.apply(doc,pal.RULE);doc.setLineWidth(0.2);doc.line(margin,y,margin+col,y);y+=2;
+  var regBody=regEntries.map(function(e){return [e[0],String(e[1].count),(e[1].total/60).toFixed(1)+' hrs',Math.round(e[1].total)+' min'];});
+  regBody.push(['TOTAL',String(sorted.length),totalStr,Math.round(totalMins)+' min']);
+  doc.autoTable({
+    startY:y, head:[['Aircraft Type','Flights','Total Time','Minutes']], body:regBody,
+    margin:{left:margin,right:margin},
+    styles:{fontSize:8,cellPadding:{top:2.5,bottom:2.5,left:3,right:3},textColor:pal.DARK,lineColor:pal.RULE,lineWidth:0.15,fillColor:pal.WHITE},
+    headStyles:{fillColor:pal.OFFWHITE,textColor:pal.MID,fontSize:7,fontStyle:'bold',lineColor:pal.RULE,lineWidth:0.2},
+    columnStyles:{0:{cellWidth:90},1:{cellWidth:18,halign:'center'},2:{cellWidth:30,halign:'right',fontStyle:'bold'},3:{cellWidth:28,halign:'right',textColor:pal.MID}},
+    alternateRowStyles:{fillColor:[250,250,250]},
+    didParseCell:function(data){if(data.row.index===regBody.length-1){data.cell.styles.fillColor=pal.OFFWHITE;data.cell.styles.textColor=pal.BLACK;data.cell.styles.fontStyle='bold';}},
+    didDrawPage:function(){drawPDFFooter(doc,pageH,margin,col);}
+  });
+  return doc.lastAutoTable.finalY;
+}
+
+function drawCertBlock(doc,finalY,margin,col,totalMins,totalStr,pageH,signatureData,signatureDate){
+  var pal=pdfPalette();
+  var blockH=signatureData?44:34;
+  if(finalY>pageH-(blockH+18)){doc.addPage();finalY=margin;}
+  doc.setDrawColor.apply(doc,pal.RULE);doc.setLineWidth(0.2);doc.rect(margin,finalY,col,blockH,'D');
+  doc.setFont('helvetica','bold');doc.setFontSize(7);doc.setTextColor.apply(doc,pal.LIGHT);
+  doc.text('CERTIFICATION',margin+5,finalY+6);
+  doc.setDrawColor.apply(doc,pal.RULE);doc.setLineWidth(0.15);doc.line(margin,finalY+8,margin+col,finalY+8);
+  doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor.apply(doc,pal.DARK);
+  doc.text('I certify that the flight times recorded in this log are accurate and complete to the best of my knowledge.',margin+5,finalY+14,{maxWidth:col-10});
+  doc.setFont('helvetica','bold');
+  doc.text('Total logged flight time: '+totalStr+' ('+Math.round(totalMins)+' minutes)',margin+5,finalY+22);
+  var sigY=finalY+(blockH-2);
+  if(signatureData){
+    try{ doc.addImage(signatureData,'PNG',margin+5,sigY-15,42,12); }catch(e){}
+  }
+  doc.setDrawColor.apply(doc,pal.DARK);doc.setLineWidth(0.3);
+  doc.line(margin+5,sigY,margin+90,sigY);doc.line(margin+100,sigY,margin+col-5,sigY);
+  doc.setFontSize(7);doc.setFont('helvetica','normal');doc.setTextColor.apply(doc,pal.LIGHT);
+  doc.text('Authorized Signature',margin+5,sigY+4);
+  if(signatureData&&signatureDate){
+    doc.setFont('helvetica','bold');doc.setTextColor.apply(doc,pal.DARK);
+    doc.text(fmtDate(signatureDate),margin+100,sigY-2);
+    doc.setFont('helvetica','normal');doc.setTextColor.apply(doc,pal.LIGHT);
+  }
+  doc.text('Date',margin+100,sigY+4);
+}
+
+function generatePdf(kind,signatureDataUrl,signatureDate){
+  var btnId=kind==='cap'?'btn-cap':'btn-general';
+  var btn=document.getElementById(btnId);
+  var origHtml=btn.innerHTML;
+  btn.disabled=true; btn.innerHTML='<span class="spinner"></span>Generating…';
+
+  try{
+    var jsPDF=window.jspdf.jsPDF;
+    var doc=new jsPDF({orientation:'portrait',unit:'mm',format:'letter'});
+    var pageW=doc.internal.pageSize.getWidth(), pageH=doc.internal.pageSize.getHeight();
+    var margin=18, col=pageW-margin*2;
+    var pal=pdfPalette();
+
+    var sorted=[].concat(flights).sort(function(a,b){return (a.pilot||'').localeCompare(b.pilot||'')||(a.date||'').localeCompare(b.date||'');});
+    var totalMins=sorted.reduce(function(s,f){return s+(parseFloat(f.duration)||0);},0);
+    var realMins=sorted.filter(function(f){return !f.sim;}).reduce(function(s,f){return s+(parseFloat(f.duration)||0);},0);
+    var simMins=sorted.filter(function(f){return f.sim;}).reduce(function(s,f){return s+(parseFloat(f.duration)||0);},0);
+    var totalStr=(totalMins/60).toFixed(1)+' hrs';
+    var realStr=(realMins/60).toFixed(1)+' hrs';
+    var simStr=(simMins/60).toFixed(1)+' hrs';
+    var dates=sorted.map(function(f){return f.date;}).filter(Boolean);
+    var dateRange=dates.length>1?fmtDate(dates[0])+' — '+fmtDate(dates[dates.length-1]):dates.length===1?fmtDate(dates[0]):'—';
+
+    var isCAP=kind==='cap';
+    drawPDFHeader(doc, isCAP?'CIVIL AIR PATROL — sUAS FLIGHT SUMMARY':'sUAS FLIGHT TIME SUMMARY',
+                       isCAP?'CAP Qualification Record':'Proof of Flight Hours', pageW,margin,col);
+    var y=20;
+    y=drawPilotCredentialBlock(doc,y,margin,col,isCAP);
+
+    // Totals box - 3 cols top (Flights / Real Flight Time / Sim Time)
+    doc.setFillColor.apply(doc,pal.OFFWHITE);doc.setDrawColor.apply(doc,pal.RULE);doc.setLineWidth(0.2);
+    doc.rect(margin,y,col,28,'FD');
+    var cols3=col/3;
+    var topStats=[
+      {label:'TOTAL FLIGHTS',value:String(flights.length)},
+      {label:'FLIGHT TIME (REAL)',value:realStr},
+      {label:'SIM TIME',value:simStr}
+    ];
+    topStats.forEach(function(item,i){
+      var x=margin+i*cols3+cols3/2;
+      if(i>0){doc.setDrawColor.apply(doc,pal.RULE);doc.setLineWidth(0.2);doc.line(margin+i*cols3,y,margin+i*cols3,y+14);}
+      doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor.apply(doc,pal.LIGHT);doc.text(item.label,x,y+6,{align:'center'});
+      doc.setFont('helvetica','bold');doc.setFontSize(13);doc.setTextColor.apply(doc,pal.DARK);doc.text(item.value,x,y+13,{align:'center'});
+    });
+    doc.setDrawColor.apply(doc,pal.RULE);doc.setLineWidth(0.2);doc.line(margin,y+15,margin+col,y+15);
+    var cols2b=col/3;
+    var botStats=[
+      {label:'LOG PERIOD',value:dateRange},
+      {label:'TOTAL (INCL. SIM)',value:totalStr},
+      {label:isCAP?'CAP ID':'PART 107',value:isCAP?(settings.capId||'—'):(settings.part107Num||'—')}
+    ];
+    botStats.forEach(function(item,i){
+      var x=margin+i*cols2b+cols2b/2;
+      if(i>0){doc.setDrawColor.apply(doc,pal.RULE);doc.setLineWidth(0.2);doc.line(margin+i*cols2b,y+15,margin+i*cols2b,y+28);}
+      doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor.apply(doc,pal.LIGHT);doc.text(item.label,x,y+20,{align:'center'});
+      doc.setFont('helvetica','bold');doc.setFontSize(10);doc.setTextColor.apply(doc,pal.DARK);doc.text(item.value,x,y+27,{align:'center'});
+    });
+    y+=34;
+
+    // Site breakdown table (Dock / Handheld / FPV with real + sim)
+    var SITES=['Dock','Handheld','FPV'];
+    var siteData={Dock:{count:0,real:0,sim:0},Handheld:{count:0,real:0,sim:0},FPV:{count:0,real:0,sim:0}};
+    sorted.forEach(function(f){
+      var o=f.org||'Dock'; if(!siteData[o]) siteData[o]={count:0,real:0,sim:0};
+      siteData[o].count++;
+      var d=parseFloat(f.duration)||0;
+      if(f.sim) siteData[o].sim+=d; else siteData[o].real+=d;
+    });
+    var activeSites=SITES.filter(function(o){return siteData[o].count>0;});
+    if(activeSites.length){
+      doc.setFont('helvetica','bold');doc.setFontSize(7);doc.setTextColor.apply(doc,pal.LIGHT);
+      doc.text('TIME BY SITE',margin,y);
+      y+=2;doc.setDrawColor.apply(doc,pal.RULE);doc.setLineWidth(0.2);doc.line(margin,y,margin+col,y);y+=2;
+      var siteBody=activeSites.map(function(o){
+        var d=siteData[o];
+        return [o,String(d.count),(d.real/60).toFixed(1)+' hrs',
+          o==='Handheld'?'—':(d.sim/60).toFixed(1)+' hrs',
+          ((d.real+d.sim)/60).toFixed(1)+' hrs'];
+      });
+      siteBody.push(['TOTAL',String(flights.length),realStr,simStr,totalStr]);
+      doc.autoTable({
+        startY:y,head:[['Site','Flights','Flight (Real)','Sim','Total']],body:siteBody,
+        margin:{left:margin,right:margin},
+        styles:{fontSize:8,cellPadding:{top:2.5,bottom:2.5,left:3,right:3},textColor:pal.DARK,lineColor:pal.RULE,lineWidth:0.15,fillColor:pal.WHITE},
+        headStyles:{fillColor:pal.OFFWHITE,textColor:pal.MID,fontSize:7,fontStyle:'bold',lineColor:pal.RULE,lineWidth:0.2},
+        columnStyles:{0:{cellWidth:46},1:{cellWidth:22,halign:'center'},2:{cellWidth:34,halign:'right'},3:{cellWidth:30,halign:'right',textColor:pal.MID},4:{cellWidth:34,halign:'right',fontStyle:'bold'}},
+        alternateRowStyles:{fillColor:[250,250,250]},
+        didParseCell:function(data){if(data.row.index===siteBody.length-1){data.cell.styles.fillColor=pal.OFFWHITE;data.cell.styles.textColor=pal.BLACK;data.cell.styles.fontStyle='bold';}},
+        didDrawPage:function(){drawPDFFooter(doc,pageH,margin,col);}
+      });
+      y=doc.lastAutoTable.finalY+8;
+    }
+
+    // Recent activity block (30 / 90 / 365 day windows)
+    var _w=recentWindows([30,90,365]), w30=_w[30], w90=_w[90], w365=_w[365];
+    doc.setFont('helvetica','bold');doc.setFontSize(7);doc.setTextColor.apply(doc,pal.LIGHT);
+    doc.text('RECENT ACTIVITY',margin,y);
+    y+=2;doc.setDrawColor.apply(doc,pal.RULE);doc.setLineWidth(0.2);doc.line(margin,y,margin+col,y);y+=2;
+    doc.autoTable({
+      startY:y,
+      head:[['Window','Flights','Total Time','Minutes']],
+      body:[
+        ['Last 30 Days',String(w30.count),(w30.mins/60).toFixed(1)+' hrs',Math.round(w30.mins)+' min'],
+        ['Last 90 Days',String(w90.count),(w90.mins/60).toFixed(1)+' hrs',Math.round(w90.mins)+' min'],
+        ['Last Year',   String(w365.count),(w365.mins/60).toFixed(1)+' hrs',Math.round(w365.mins)+' min'],
+      ],
+      margin:{left:margin,right:margin},
+      styles:{fontSize:8,cellPadding:{top:2.5,bottom:2.5,left:3,right:3},textColor:pal.DARK,lineColor:pal.RULE,lineWidth:0.15,fillColor:pal.WHITE},
+      headStyles:{fillColor:pal.OFFWHITE,textColor:pal.MID,fontSize:7,fontStyle:'bold',lineColor:pal.RULE,lineWidth:0.2},
+      columnStyles:{0:{cellWidth:90},1:{cellWidth:18,halign:'center'},2:{cellWidth:30,halign:'right',fontStyle:'bold'},3:{cellWidth:28,halign:'right',textColor:pal.MID}},
+      alternateRowStyles:{fillColor:[250,250,250]},
+      didDrawPage:function(){drawPDFFooter(doc,pageH,margin,col);}
+    });
+    y=doc.lastAutoTable.finalY+8;
+
+    var finalY=buildRegTable(doc,sorted,totalMins,totalStr,y,margin,col,pageH);
+    drawCertBlock(doc,finalY+10,margin,col,totalMins,totalStr,pageH,signatureDataUrl,signatureDate);
+
+    var slug=settings.pilotName?settings.pilotName.replace(/\s+/g,'_').toLowerCase()+'_':'';
+    var fname=(isCAP?'flight_summary_CAP_':'flight_summary_general_')+slug+localISO()+'.pdf';
+
+    // Download the PDF straight to the device.
+    doc.save(fname);
+    btn.disabled=false; btn.innerHTML=origHtml;
+    toast('PDF downloaded: '+fname,'success');
+
+  } catch(e) {
+    btn.disabled=false; btn.innerHTML=origHtml;
+    toast('PDF error: '+e.message,'error');
+    console.error(e);
+  }
+}
+
+function exportCAPLogbook(){
+  if(!flights.length){toast('No flights to export','error');return;}
+  if(typeof XLSX==='undefined' || window.XLSX_BLOCKED){toast('Spreadsheet library blocked — allow cdnjs.cloudflare.com and reload','error');return;}
+  var btn=document.getElementById('btn-logbook');
+  var origHtml=btn.innerHTML;
+  btn.disabled=true; btn.innerHTML='<span class="spinner"></span>Generating…';
+  google.script.run
+    .withSuccessHandler(function(result){
+      btn.disabled=false; btn.innerHTML=origHtml;
+      if(result && result.error){toast(result.error,'error');return;}
+      toast('Logbook downloaded: '+result.name,'success');
+    })
+    .withFailureHandler(function(e){
+      btn.disabled=false; btn.innerHTML=origHtml;
+      toast('Export failed: '+e.message,'error');
+    })
+    .generateCAPLogbookXlsx();
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+init();
+</script>
+</body>
+</html>
