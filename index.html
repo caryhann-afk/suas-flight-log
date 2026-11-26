@@ -378,6 +378,11 @@ function _detectIdKey(rows){
   }
   return '';
 }
+// Rows for manned aircraft (not sUAS) are excluded on import — e.g. a
+// "Fixed Wing" / "Manned aviation" entry in a combined flight export.
+function _isMannedAircraft(uas){
+  return /manned|fixed[\s_-]?wing/i.test(String(uas||''));
+}
 // Minutes-per-unit factor inferred from the duration column's NAME.
 function _durFactor(colName){
   var c=(colName||'').toLowerCase();
@@ -486,14 +491,15 @@ var DB={
     var idKey=cols.idCol||_detectIdKey(rows);
     var arr=DB._readFlights(), existing={};
     arr.forEach(function(r){ existing[_fpOf(r)]=true; });
-    var added=0, skipped=0;
+    var added=0, skipped=0, excluded=0;
     rows.forEach(function(src){
       var rawDur=parseFloat(src[cols.durationCol]);
       if(isNaN(rawDur)){ skipped++; return; }
+      var uas=String(src[cols.uasCol]||'Unknown').trim();
+      if(_isMannedAircraft(uas)){ excluded++; return; } // manned aircraft, not sUAS
       var dur=rawDur*factor;
       var takeoff=_takeoffKey(src[cols.dateCol]);
       var date=isoDate(takeoff);
-      var uas=String(src[cols.uasCol]||'Unknown').trim();
       var pilot=(cols.pilotCol?_cleanPilot(src[cols.pilotCol]||''):'')||fallbackPilot||'Unknown Pilot';
       var srcid=idKey?String(src[idKey]||'').trim():'';
       var rec={ id:_uuid(), srcid:srcid, pilot:pilot, date:date, takeoff:takeoff, uas:uas,
@@ -505,7 +511,7 @@ var DB={
       added++;
     });
     if(added>0) DB._writeFlights(arr);
-    return {added:added, skipped:skipped};
+    return {added:added, skipped:skipped, excluded:excluded};
   },
 
   // Builds the CAP UAV Logbook xlsx client-side with SheetJS and downloads it.
@@ -1131,8 +1137,9 @@ function importMapped(){
   google.script.run
     .withSuccessHandler(function(result){
       document.getElementById('import-btn').disabled=false;
-      document.getElementById('import-status').textContent=
-        result.added+' imported · '+result.skipped+' skipped (duplicate or invalid)';
+      var msg=result.added+' imported · '+result.skipped+' skipped (duplicate or invalid)';
+      if(result.excluded) msg+=' · '+result.excluded+' manned/fixed-wing excluded';
+      document.getElementById('import-status').textContent=msg;
       toast(result.added+' flights imported ✓','success');
       google.script.run.withSuccessHandler(function(data){
         flights=data||[]; flights.forEach(function(f){uasColor(uasType(f.uas));}); refresh();
