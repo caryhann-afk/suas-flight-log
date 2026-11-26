@@ -187,6 +187,7 @@ tr:hover td{background:rgba(0,0,0,.025);}
           <div><label>UAS Type column</label><select id="map-uas"></select></div>
           <div><label>Duration column</label><select id="map-dur"></select></div>
         </div>
+        <p style="font-size:11px;color:var(--text3);font-family:var(--mono);margin:-4px 0 10px;">Duration unit (seconds / minutes / hours) is auto-detected from the column name. A unique ID column (e.g. "Flight ID") is used to keep distinct flights from being merged.</p>
         <p style="font-size:11px;color:var(--text3);font-family:var(--mono);margin-bottom:10px;">If no Pilot column exists, all flights will be assigned to the name below:</p>
         <input type="text" id="fallback-pilot" placeholder="Pilot name (if no Pilot column)" style="padding:7px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:var(--sans);font-size:13px;min-width:240px;margin-bottom:12px;">
         <div style="display:flex;gap:14px;align-items:center;margin-bottom:12px;flex-wrap:wrap;">
@@ -354,6 +355,36 @@ function _fingerprint(pilot,takeoffOrDate,uas,durationMins){
          String(uas||'').toLowerCase().trim()+'|'+
          Math.round(durationMins*60);
 }
+// Dedup key for a stored/imported record. A unique source id (e.g. a CSV
+// "Flight ID") wins when present, so genuinely distinct flights on the same
+// day/aircraft/duration are never collapsed and re-imports still dedup.
+function _fpOf(r){
+  if(r.srcid) return 'sid|'+String(r.srcid).trim();
+  return _fingerprint(r.pilot, _takeoffKey(r.takeoff)||isoDate(r.date||''), r.uas, parseFloat(r.duration)||0);
+}
+// Finds a unique-id column among the CSV headers (Flight ID, UUID, GUID, Id).
+function _detectIdKey(rows){
+  if(!rows||!rows.length) return '';
+  var keys=Object.keys(rows[0]);
+  var pats=[/^flight\s*id$/i,/\bflight\s*id\b/i,/^uuid$/i,/^guid$/i,/^id$/i,/\bid\b/i];
+  for(var p=0;p<pats.length;p++){
+    for(var k=0;k<keys.length;k++){
+      if(pats[p].test(keys[k])){
+        var nonEmpty=0, sample=Math.min(rows.length,20);
+        for(var s=0;s<sample;s++){ if(String(rows[s][keys[k]]||'').trim()) nonEmpty++; }
+        if(nonEmpty>=Math.ceil(sample*0.6)) return keys[k];
+      }
+    }
+  }
+  return '';
+}
+// Minutes-per-unit factor inferred from the duration column's NAME.
+function _durFactor(colName){
+  var c=(colName||'').toLowerCase();
+  if(/sec/.test(c)) return 1/60;        // seconds -> minutes
+  if(/hour|hrs|\bhr\b/.test(c)) return 60; // hours   -> minutes
+  return 1;                              // already minutes
+}
 function _cleanPilot(p){
   var s=String(p||'').trim().replace(/['"]/g,'');
   var m=s.match(/^([^@]+)@/);
@@ -397,7 +428,7 @@ var DB={
     var out=arr.map(function(r){
       var org=r.org||DEFAULT_ORG;
       if(ORG_MIGRATION[org]){ org=ORG_MIGRATION[org]; changed=true; }
-      return { id:r.id, pilot:r.pilot||'', date:isoDate(r.date||''),
+      return { id:r.id, srcid:r.srcid||'', pilot:r.pilot||'', date:isoDate(r.date||''),
         takeoff:_takeoffKey(r.takeoff||''), uas:r.uas||'',
         duration:parseFloat(r.duration)||0, org:org, sim:_toBool(r.sim) };
     }).filter(function(r){return r.id;});
@@ -428,7 +459,7 @@ var DB={
   removeDuplicateFlights:function(){
     var arr=DB._readFlights(), seen={}, keep=[];
     arr.forEach(function(r){
-      var fp=_fingerprint(r.pilot, _takeoffKey(r.takeoff)||isoDate(r.date||''), r.uas, parseFloat(r.duration)||0);
+      var fp=_fpOf(r);
       if(seen[fp]) return; seen[fp]=true; keep.push(r);
     });
     var removed=arr.length-keep.length;
@@ -450,26 +481,27 @@ var DB={
   },
 
   importCsvRows:function(rows,cols,fallbackPilot,org,sim){
-    var isSeconds=!!cols.durationCol && cols.durationCol.toLowerCase().indexOf('second')>=0;
+    var factor=_durFactor(cols.durationCol);
     var orgVal=org||DEFAULT_ORG, simVal=!!sim;
+    var idKey=cols.idCol||_detectIdKey(rows);
     var arr=DB._readFlights(), existing={};
-    arr.forEach(function(r){
-      existing[_fingerprint(r.pilot, _takeoffKey(r.takeoff)||isoDate(r.date||''), r.uas, parseFloat(r.duration)||0)]=true;
-    });
+    arr.forEach(function(r){ existing[_fpOf(r)]=true; });
     var added=0, skipped=0;
     rows.forEach(function(src){
       var rawDur=parseFloat(src[cols.durationCol]);
       if(isNaN(rawDur)){ skipped++; return; }
-      var dur=isSeconds?rawDur/60:rawDur;
+      var dur=rawDur*factor;
       var takeoff=_takeoffKey(src[cols.dateCol]);
       var date=isoDate(takeoff);
       var uas=String(src[cols.uasCol]||'Unknown').trim();
       var pilot=(cols.pilotCol?_cleanPilot(src[cols.pilotCol]||''):'')||fallbackPilot||'Unknown Pilot';
-      var fp=_fingerprint(pilot, takeoff||date, uas, dur);
+      var srcid=idKey?String(src[idKey]||'').trim():'';
+      var rec={ id:_uuid(), srcid:srcid, pilot:pilot, date:date, takeoff:takeoff, uas:uas,
+        duration:Math.round(dur*1000)/1000, org:orgVal, sim:simVal };
+      var fp=_fpOf(rec);
       if(existing[fp]){ skipped++; return; }
       existing[fp]=true;
-      arr.push({ id:_uuid(), pilot:pilot, date:date, takeoff:takeoff, uas:uas,
-        duration:Math.round(dur*1000)/1000, org:orgVal, sim:simVal });
+      arr.push(rec);
       added++;
     });
     if(added>0) DB._writeFlights(arr);
@@ -1066,15 +1098,18 @@ function processCSVText(text,name){
   if(!parsed.headers.length){toast('Could not parse CSV','error');return;}
   csvHeaders=parsed.headers; csvRows=parsed.data;
   document.getElementById('csv-info').textContent='"'+name+'" — '+parsed.data.length+' rows';
-  function populate(selId,kws){
+  function populate(selId,kws,blankLabel){
     var sel=document.getElementById(selId);
-    sel.innerHTML=parsed.headers.map(function(h){return '<option value="'+h+'">'+h+'</option>';}).join('');
-    var guess=guessCol(parsed.headers,kws); if(guess) sel.value=guess;
+    var opts=parsed.headers.map(function(h){return '<option value="'+h+'">'+h+'</option>';}).join('');
+    if(blankLabel) opts='<option value="">'+blankLabel+'</option>'+opts;
+    sel.innerHTML=opts;
+    var guess=guessCol(parsed.headers,kws);
+    sel.value=guess||(blankLabel?'':parsed.headers[0]);
   }
-  populate('map-pilot',['pilot','operator','remote pilot','pic','name']);
+  populate('map-pilot',['pilot','operator','remote pilot','pic','name'],'(no pilot column — use name below)');
   populate('map-date',['local takeoff time','takeoff','date','day','flight_date']);
   populate('map-uas',['vehicle','uas','type','aircraft','model','drone','platform']);
-  populate('map-dur',['duration','minutes','time','mins','flight_time','airtime']);
+  populate('map-dur',['duration','minutes','mins','hours','hrs','seconds','time','flight_time','airtime']);
   document.getElementById('col-map-wrap').style.display='block';
   document.getElementById('import-status').textContent='';
 }
