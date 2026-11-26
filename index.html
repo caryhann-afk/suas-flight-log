@@ -4,6 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>sUAS Flight Log</title>
+<meta name="description" content="Small-UAS (drone) flight logging. Runs in your browser; data stored locally.">
+<meta name="theme-color" content="#1f6feb">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Flight Log">
 <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow:wght@300;400;500;600&family=Barlow+Condensed:wght@400;600;700&display=swap" rel="stylesheet">
 <script>window.PDF_LIB_BLOCKED=false;</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" onerror="window.PDF_LIB_BLOCKED=true"></script>
@@ -1447,6 +1455,13 @@ function exportCAPLogbook(){
 
 // ── INIT ──────────────────────────────────────────────────────────────────────
 init();
+
+// Register the service worker so the app is installable and works offline.
+if('serviceWorker' in navigator){
+  window.addEventListener('load',function(){
+    navigator.serviceWorker.register('sw.js').catch(function(){/* non-fatal */});
+  });
+}
 </script>
 </body>
 </html>
