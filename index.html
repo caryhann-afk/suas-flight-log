@@ -1217,12 +1217,21 @@ function pdfPalette(){ return {BLACK:[0,0,0],DARK:[40,40,40],MID:[90,90,90],LIGH
 function drawPDFHeader(doc,title,subtitle,pageW,margin,col){
   var pal=pdfPalette();
   var generated=new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'});
-  doc.setDrawColor.apply(doc,pal.RULE);doc.setLineWidth(0.4);doc.line(margin,14,margin+col,14);
-  doc.setFont('helvetica','bold');doc.setFontSize(18);doc.setTextColor.apply(doc,pal.BLACK);
+  var genText='Generated: '+generated;
+  // Measure the right-hand block, then shrink the title until it clears it,
+  // so a long title (e.g. the CAP one) can't overlap the subtitle/date.
+  doc.setFont('helvetica','normal');doc.setFontSize(8);
+  var rightW=Math.max(doc.getTextWidth(subtitle),doc.getTextWidth(genText));
+  var avail=col-rightW-6; // 6mm gap between title and right block
+  doc.setFont('helvetica','bold');
+  var size=18; doc.setFontSize(size);
+  while(doc.getTextWidth(title)>avail && size>10){ size-=0.5; doc.setFontSize(size); }
+  doc.setTextColor.apply(doc,pal.BLACK);
   doc.text(title,margin,12);
   doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor.apply(doc,pal.LIGHT);
-  doc.text(subtitle,margin+col,8,{align:'right'});
-  doc.text('Generated: '+generated,margin+col,13,{align:'right'});
+  doc.text(subtitle,margin+col,9,{align:'right'});
+  doc.text(genText,margin+col,13,{align:'right'});
+  doc.setDrawColor.apply(doc,pal.RULE);doc.setLineWidth(0.4);doc.line(margin,15,margin+col,15);
 }
 
 function drawPDFFooter(doc,pageH,margin,col){
@@ -1305,7 +1314,7 @@ function buildRegTable(doc,sorted,totalMins,totalStr,y,margin,col,pageH){
   doc.autoTable({
     startY:y, head:[['Aircraft Type','Flights','Total Time','Minutes']], body:regBody,
     margin:{left:margin,right:margin},
-    styles:{fontSize:8,cellPadding:{top:2.5,bottom:2.5,left:3,right:3},textColor:pal.DARK,lineColor:pal.RULE,lineWidth:0.15,fillColor:pal.WHITE},
+    styles:{fontSize:8,cellPadding:{top:2,bottom:2,left:3,right:3},textColor:pal.DARK,lineColor:pal.RULE,lineWidth:0.15,fillColor:pal.WHITE},
     headStyles:{fillColor:pal.OFFWHITE,textColor:pal.MID,fontSize:7,fontStyle:'bold',lineColor:pal.RULE,lineWidth:0.2},
     columnStyles:{0:{cellWidth:90},1:{cellWidth:18,halign:'center'},2:{cellWidth:30,halign:'right',fontStyle:'bold'},3:{cellWidth:28,halign:'right',textColor:pal.MID}},
     alternateRowStyles:{fillColor:[250,250,250]},
@@ -1317,8 +1326,8 @@ function buildRegTable(doc,sorted,totalMins,totalStr,y,margin,col,pageH){
 
 function drawCertBlock(doc,finalY,margin,col,totalMins,totalStr,pageH,signatureData,signatureDate){
   var pal=pdfPalette();
-  var blockH=signatureData?44:34;
-  if(finalY>pageH-(blockH+18)){doc.addPage();finalY=margin;}
+  var blockH=signatureData?40:30;
+  if(finalY>pageH-(blockH+14)){doc.addPage();finalY=margin;}
   doc.setDrawColor.apply(doc,pal.RULE);doc.setLineWidth(0.2);doc.rect(margin,finalY,col,blockH,'D');
   doc.setFont('helvetica','bold');doc.setFontSize(7);doc.setTextColor.apply(doc,pal.LIGHT);
   doc.text('CERTIFICATION',margin+5,finalY+6);
@@ -1343,13 +1352,9 @@ function drawCertBlock(doc,finalY,margin,col,totalMins,totalStr,pageH,signatureD
   doc.text('Date',margin+100,sigY+4);
 }
 
-function generatePdf(kind,signatureDataUrl,signatureDate){
-  var btnId=kind==='cap'?'btn-cap':'btn-general';
-  var btn=document.getElementById(btnId);
-  var origHtml=btn.innerHTML;
-  btn.disabled=true; btn.innerHTML='<span class="spinner"></span>Generating…';
-
-  try{
+// Builds the summary PDF and returns {doc, fname}. No DOM, so it can be
+// rendered and verified headlessly.
+function buildSummaryPdf(kind,signatureDataUrl,signatureDate){
     var jsPDF=window.jspdf.jsPDF;
     var doc=new jsPDF({orientation:'portrait',unit:'mm',format:'letter'});
     var pageW=doc.internal.pageSize.getWidth(), pageH=doc.internal.pageSize.getHeight();
@@ -1400,7 +1405,7 @@ function generatePdf(kind,signatureDataUrl,signatureDate){
       doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor.apply(doc,pal.LIGHT);doc.text(item.label,x,y+20,{align:'center'});
       doc.setFont('helvetica','bold');doc.setFontSize(10);doc.setTextColor.apply(doc,pal.DARK);doc.text(item.value,x,y+27,{align:'center'});
     });
-    y+=34;
+    y+=31;
 
     // Site breakdown table (Dock / Handheld / FPV with real + sim)
     var SITES=['Dock','Handheld','FPV'];
@@ -1426,14 +1431,14 @@ function generatePdf(kind,signatureDataUrl,signatureDate){
       doc.autoTable({
         startY:y,head:[['Site','Flights','Flight (Real)','Sim','Total']],body:siteBody,
         margin:{left:margin,right:margin},
-        styles:{fontSize:8,cellPadding:{top:2.5,bottom:2.5,left:3,right:3},textColor:pal.DARK,lineColor:pal.RULE,lineWidth:0.15,fillColor:pal.WHITE},
+        styles:{fontSize:8,cellPadding:{top:2,bottom:2,left:3,right:3},textColor:pal.DARK,lineColor:pal.RULE,lineWidth:0.15,fillColor:pal.WHITE},
         headStyles:{fillColor:pal.OFFWHITE,textColor:pal.MID,fontSize:7,fontStyle:'bold',lineColor:pal.RULE,lineWidth:0.2},
         columnStyles:{0:{cellWidth:46},1:{cellWidth:22,halign:'center'},2:{cellWidth:34,halign:'right'},3:{cellWidth:30,halign:'right',textColor:pal.MID},4:{cellWidth:34,halign:'right',fontStyle:'bold'}},
         alternateRowStyles:{fillColor:[250,250,250]},
         didParseCell:function(data){if(data.row.index===siteBody.length-1){data.cell.styles.fillColor=pal.OFFWHITE;data.cell.styles.textColor=pal.BLACK;data.cell.styles.fontStyle='bold';}},
         didDrawPage:function(){drawPDFFooter(doc,pageH,margin,col);}
       });
-      y=doc.lastAutoTable.finalY+8;
+      y=doc.lastAutoTable.finalY+6;
     }
 
     // Recent activity block (30 / 90 / 365 day windows)
@@ -1450,25 +1455,32 @@ function generatePdf(kind,signatureDataUrl,signatureDate){
         ['Last Year',   String(w365.count),(w365.mins/60).toFixed(1)+' hrs',Math.round(w365.mins)+' min'],
       ],
       margin:{left:margin,right:margin},
-      styles:{fontSize:8,cellPadding:{top:2.5,bottom:2.5,left:3,right:3},textColor:pal.DARK,lineColor:pal.RULE,lineWidth:0.15,fillColor:pal.WHITE},
+      styles:{fontSize:8,cellPadding:{top:2,bottom:2,left:3,right:3},textColor:pal.DARK,lineColor:pal.RULE,lineWidth:0.15,fillColor:pal.WHITE},
       headStyles:{fillColor:pal.OFFWHITE,textColor:pal.MID,fontSize:7,fontStyle:'bold',lineColor:pal.RULE,lineWidth:0.2},
       columnStyles:{0:{cellWidth:90},1:{cellWidth:18,halign:'center'},2:{cellWidth:30,halign:'right',fontStyle:'bold'},3:{cellWidth:28,halign:'right',textColor:pal.MID}},
       alternateRowStyles:{fillColor:[250,250,250]},
       didDrawPage:function(){drawPDFFooter(doc,pageH,margin,col);}
     });
-    y=doc.lastAutoTable.finalY+8;
+    y=doc.lastAutoTable.finalY+6;
 
     var finalY=buildRegTable(doc,sorted,totalMins,totalStr,y,margin,col,pageH);
-    drawCertBlock(doc,finalY+10,margin,col,totalMins,totalStr,pageH,signatureDataUrl,signatureDate);
+    drawCertBlock(doc,finalY+7,margin,col,totalMins,totalStr,pageH,signatureDataUrl,signatureDate);
 
     var slug=settings.pilotName?settings.pilotName.replace(/\s+/g,'_').toLowerCase()+'_':'';
     var fname=(isCAP?'flight_summary_CAP_':'flight_summary_general_')+slug+localISO()+'.pdf';
+    return {doc:doc, fname:fname};
+}
 
-    // Download the PDF straight to the device.
-    doc.save(fname);
+function generatePdf(kind,signatureDataUrl,signatureDate){
+  var btnId=kind==='cap'?'btn-cap':'btn-general';
+  var btn=document.getElementById(btnId);
+  var origHtml=btn.innerHTML;
+  btn.disabled=true; btn.innerHTML='<span class="spinner"></span>Generating…';
+  try{
+    var r=buildSummaryPdf(kind,signatureDataUrl,signatureDate);
+    r.doc.save(r.fname);
     btn.disabled=false; btn.innerHTML=origHtml;
-    toast('PDF downloaded: '+fname,'success');
-
+    toast('PDF downloaded: '+r.fname,'success');
   } catch(e) {
     btn.disabled=false; btn.innerHTML=origHtml;
     toast('PDF error: '+e.message,'error');
